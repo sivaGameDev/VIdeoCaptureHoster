@@ -1,0 +1,48 @@
+# Every push and pull request: tests and a full build. A tag like v2.0.0 also makes a draft release with the zip.
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-build.txt
+      - run: python -m pip install -r requirements-build.txt
+      - name: Tag and version.py must agree
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $v = python -c "from version import VERSION; print(VERSION)"
+          if ("v$v" -ne $env:GITHUB_REF_NAME) { throw "The tag is $env:GITHUB_REF_NAME but version.py says $v" }
+      - run: ./packaging/build.ps1 -Python python
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CaptureStream
+          path: release/
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: CaptureStream
+          path: release
+      - run: gh release create "$GITHUB_REF_NAME" release/* --draft --title "CaptureStream ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,30 @@
+# PyInstaller recipe for the one-file CaptureStream.exe. Use packaging/build.ps1, which also tests and zips it.
+import os
+import sys
+
+ROOT = os.path.dirname(SPECPATH)
+sys.path.insert(0, ROOT)
+from version import VERSION
+
+from PyInstaller.utils.win32.versioninfo import (FixedFileInfo, StringFileInfo, StringStruct, StringTable, VarFileInfo,
+                                                 VarStruct, VSVersionInfo)
+
+nums = tuple(int(x) for x in VERSION.split(".")) + (0,)
+info = VSVersionInfo(
+    ffi=FixedFileInfo(filevers=nums, prodvers=nums),
+    kids=[StringFileInfo([StringTable("040904B0", [
+        StringStruct("FileDescription", "CaptureStream"), StringStruct("ProductName", "CaptureStream"),
+        StringStruct("FileVersion", VERSION), StringStruct("ProductVersion", VERSION),
+        StringStruct("OriginalFilename", "CaptureStream.exe"),
+        StringStruct("LegalCopyright", "CaptureStream contributors. GNU GPL version 3.")])]),
+        VarFileInfo([VarStruct("Translation", [1033, 1200])])])
+
+pictures = ("CaptureStream.png", "banner.jpg", "ui_chevron.png", "ui_tick.png")
+a = Analysis(
+    [os.path.join(ROOT, "amd_ccs.py")], pathex=[ROOT],
+    datas=[(os.path.join(ROOT, "assets", n), "assets") for n in pictures],
+    hiddenimports=["ui_new"],
+    excludes=["tkinter", "numpy", "PIL", "PySide6.QtWebEngineCore", "PySide6.QtQml", "PySide6.QtQuick",
+              "PySide6.Qt3DCore", "PySide6.QtPdf", "PySide6.QtCharts"])
+exe = EXE(PYZ(a.pure), a.scripts, a.binaries, a.datas, name="CaptureStream", console=False, upx=False,
+          icon=os.path.join(ROOT, "assets", "CaptureStream.ico"), version=info)

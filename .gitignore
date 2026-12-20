@@ -1,0 +1,25 @@
+# made by Python and the build
+__pycache__/
+*.pyc
+.venv/
+build/
+dist/
+release/
+*.spec
+!packaging/CaptureStream.spec
+
+# never publish: programs, recordings, settings and secrets
+ffmpeg/
+*.exe
+*.mp4
+*.mkv
+*.reg
+*.ini
+*.log
+.env
+client_secret*.json
+credentials*.json
+token*.json
+
+.vscode/
+.idea/
