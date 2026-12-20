@@ -10,6 +10,7 @@ from PySide6.QtMultimedia import QMediaDevices, QVideoFrameFormat
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 
+from display_capture import is_display, video_devices
 from fsr_view import FsrVideoView
 from gpus import drawing_corner, label, list_gpus, screen_gpus, windows_start_at
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout,
@@ -143,13 +144,18 @@ QSlider::handle:horizontal {{ background: white; width: 10px; margin: -5px 0; }}
 """
 
 
-def _classify(desc):
-    n = desc.lower()
+def _classify(device):
+    if is_display(device):
+        return DISPLAY
+    n = device.description().lower()
     if any(w in n for w in WEBCAM_WORDS) and not any(w in n for w in ("capture", "usb3 video", "hdmi", "cam link")):
         return "Webcam"
     if any(w in n for w in CAPTURE_WORDS):
         return "Capture card"
     return "Other video device"
+
+
+DISPLAY = "Display capture"
 
 
 class SetupDialog(QDialog):
@@ -408,17 +414,20 @@ class SetupDialog(QDialog):
         body.addSpacing(10)
         body.addLayout(btns)
 
-        self.devices = QMediaDevices.videoInputs()
+        self.running = self.run_display = False
+        self.devices = video_devices()
         types = []
         for d in self.devices:
-            t = _classify(d.description())
+            t = _classify(d)
             if t not in types:
                 types.append(t)
-        order = ["Capture card", "Webcam", "Other video device"]
+        order = ["Capture card", "Webcam", "Other video device", DISPLAY]
         types.sort(key=order.index)
         for t in types:
             self.cmb_type.addItem(t.upper(), t)
         want_type = settings.value("rs_type", "Capture card")
+        if types in ([], [DISPLAY]) and want_type != DISPLAY:     # never choose the desktop for the user
+            self.cmb_type.insertItem(0, "CAPTURE CARD", "Capture card")
         idx = self.cmb_type.findData(want_type)
         self.cmb_type.setCurrentIndex(max(0, idx))
 
@@ -542,7 +551,7 @@ class SetupDialog(QDialog):
         want = bytes(self.settings.value("video_id", b"") or b"")
         sel = 0
         for d in self.devices:
-            if _classify(d.description()) == t:
+            if _classify(d) == t:
                 if bytes(d.id()) == want:
                     sel = self.cmb_dev.count()
                 self.cmb_dev.addItem(d.description(), d)
@@ -551,6 +560,7 @@ class SetupDialog(QDialog):
         self.cmb_dev.setCurrentIndex(sel)
         self.cmb_dev.blockSignals(False)
         self.btn_go.setEnabled(self.cmb_dev.currentData() is not None)
+        self._show_kind()
         self._fill_res()
 
     def _formats(self):
@@ -576,7 +586,9 @@ class SetupDialog(QDialog):
             key = (f.resolution().width(), f.resolution().height())
             best[key] = max(best.get(key, 0), f.maxFrameRate())
         if not best:
-            self.lbl_cardmax.setText("")
+            self.lbl_cardmax.setText("NO CAPTURE CARD FOUND.  CONNECT ONE AND PRESS RESCAN DEVICES, OR CHOOSE DISPLAY CAPTURE "
+                                     "AS THE SOURCE TYPE TO USE A SCREEN OF THIS PC."
+                                     if self.cmb_type.findData(DISPLAY) >= 0 else "")
             return
         top_hz = max(best.values())
         fastest = max((k for k, v in best.items() if v == top_hz), key=lambda k: k[0] * k[1])
@@ -584,6 +596,10 @@ class SetupDialog(QDialog):
         parts = [f"{fastest[0]}X{fastest[1]} @ {top_hz:g}HZ"]
         if biggest != fastest:
             parts.append(f"{biggest[0]}X{biggest[1]} @ {best[biggest]:g}HZ")
+        if is_display(self.cmb_dev.currentData()):
+            self.lbl_cardmax.setText("EVERYTHING ON THIS DISPLAY IS SHOWN TO VIEWERS, NOTIFICATIONS TOO.  THE SOUND IS THE CHOSEN "
+                                     "AUDIO INPUT, NOT THE PC'S OWN SOUND.  30 FPS NEEDS ABOUT HALF THE PROCESSOR POWER.")
+            return
         self.lbl_cardmax.setText("THIS DEVICE SENDS UP TO " + "  ·  ".join(parts) +
                                  ("  (HIGHER HZ IS NOT OFFERED BY THE DEVICE OVER USB)" if top_hz <= 60 else ""))
 
@@ -621,10 +637,23 @@ class SetupDialog(QDialog):
         """What the driver says is drawing the Render Screen right now."""
         self.lbl_card.setText(f"Drawing now: {name}" if name else "")
 
-    def set_running(self, running):
-        """Embedded: the button opens or closes the Render Screen."""
-        self.running = running
-        self.btn_go.setText("■  CLOSE RENDER SCREEN" if running else "▶  OPEN RENDER SCREEN")
+    def for_display(self):
+        """The chosen source is a display: it is captured without a Render Screen."""
+        return self.cmb_type.currentData() == DISPLAY
+
+    def _show_kind(self):
+        display = self.run_display if self.running else self.for_display()
+        what = "DISPLAY CAPTURE" if display else "RENDER SCREEN"
+        self.btn_go.setText((("■  STOP " if display else "■  CLOSE ") if self.running else
+                             ("▶  START " if display else "▶  OPEN ")) + what)
+        for w in (self.cmb_screen, self.cmb_mode, self.cmb_rgpu, self.cmb_fsr, self.cmb_fgen):
+            w.setEnabled(not self.for_display())
+        self.sld_sharp.setEnabled(not self.for_display() and self.cmb_fsr.currentData() == "FSR1")
+
+    def set_running(self, running, display=False):
+        """Embedded: the button opens or closes the Render Screen, or starts or stops display capture."""
+        self.running, self.run_display = running, display
+        self._show_kind()
         if self.embedded:
             self.btn_apply.setVisible(running)
 

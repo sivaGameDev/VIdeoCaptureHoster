@@ -502,6 +502,7 @@ class Uploader:
     the data is encrypted in large blocks. Being the last stop before the network, this is also the only
     place that knows what has really been sent, and whether the network keeps up."""
     CHUNK = 4096                             # what OBS Studio uses
+    ROOM = 2 << 20                           # bytes Windows may hold for the line
 
     def __init__(self, url):
         p = urlsplit(url)
@@ -518,6 +519,7 @@ class Uploader:
         self.accepted = None                 # when the server agreed to take the stream
         self.closed = False
         self.error = ""
+        self._bye = False                    # everything was handed over: the server may hang up now
         self._busy_s, self._since = 0.0, None        # time spent waiting for the network
         self._mark = (time.perf_counter(), 0, 0.0)
         self._thread = threading.Thread(target=self._run, daemon=True)
@@ -529,12 +531,14 @@ class Uploader:
             self._listener.settimeout(60)
             near, _ = self._listener.accept()
             far = socket.create_connection((self._host, self._port), 10)
-            far.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 2 << 20)     # room for a long, fast line
+            far.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, self.ROOM)     # room for a long, fast line
             far.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)        # the blocks are large already
             if self._tls:
                 far = ssl.create_default_context().wrap_socket(far, server_hostname=self._host)
             far.setblocking(False)
-            threading.Thread(target=self._replies, args=(near, far), daemon=True).start()
+            begin = time.perf_counter()
+            replies = threading.Thread(target=self._replies, args=(near, far), daemon=True)
+            replies.start()
             while data := near.recv(65536):
                 self._since = time.perf_counter()
                 self._send(far, data)
@@ -548,6 +552,11 @@ class Uploader:
                     except OSError:          # its answer is not waited for
                         pass
             far.shutdown(socket.SHUT_WR)
+            self._bye = True
+            # Windows may still hold the last pictures, and closing now could lose them. The server hangs up
+            # once it has everything; one that does not is given the time this line needs, twice over.
+            rate = self.bytes / max(1.0, time.perf_counter() - begin)
+            replies.join(min(40.0, 3 + 2 * min(self.ROOM, self.bytes) / max(1.0, rate)))
         except (OSError, ValueError) as e:
             self.error = self.error or f"{type(e).__name__}: {e}"
         finally:
@@ -601,7 +610,7 @@ class Uploader:
                         self.accepted = time.perf_counter()
         except (OSError, ValueError):
             pass
-        if not self.closed:                  # the server hung up: let FFmpeg know
+        if not self.closed and not self._bye:      # the server hung up: let FFmpeg know
             self.error = self.error or "the server closed the connection"
             self.closed = True
             try:
@@ -618,8 +627,8 @@ class Uploader:
         dt = max(0.001, now - t0)
         return (self.bytes - b0) * 8 / 1000 / dt, min(1.0, max(0.0, busy - w0) / dt)
 
-    def finish(self, seconds):
-        self._thread.join(seconds)
+    def running(self):
+        return self._thread.is_alive()
 
 
 class StreamCore:
@@ -632,6 +641,7 @@ class StreamCore:
         self._lock = threading.Lock()
         self._frames = deque()     # (capture time, slot) waiting to be sent
         self._run = False
+        self._end = None           # when the app asked to stop: what was captured before that is still sent
         self._cfg = None
         self._fmt = None
         self._size = 0
@@ -762,23 +772,41 @@ class StreamCore:
             self.emit("recording", True)
 
     def stop(self):
+        """End the stream, but first send everything captured until now: the pictures still waiting here, then
+        what waits for the network. off(True): all of it has gone out."""
+        self._end = time.perf_counter()
+        if self.proc is not None:
+            self._writing.join(5)
         self._run = False
         self._set_media(None)
         proc, self.proc = self.proc, None
+        done = False
         if proc is not None:
             time.sleep(0.05)                 # let the writer leave its last write
             try:
                 proc.stdin.close()
             except OSError:
                 pass
-            try:
-                proc.wait(timeout=10)        # FFmpeg sends what is still queued, then exits
-            except subprocess.TimeoutExpired:
+            done = self._drained(lambda: proc.poll() is not None)
+            if not done:
                 proc.kill()
             if self._up is not None:
-                self._up.finish(5)
+                done = self._drained(lambda: not self._up.running(), 45) and done and not self._up.error
         self._close_sockets()
-        self.emit("off")
+        self.emit("off", bool(done))
+
+    def _drained(self, ready, quiet=15, longest=120):
+        """Wait for ready() for as long as data keeps moving; a slow line may need a while for what is queued."""
+        begin = moved = time.perf_counter()
+        seen = None
+        while not ready():
+            now, count = time.perf_counter(), (self._up.bytes if self._up is not None else 0, self._tap_bytes)
+            if count != seen:
+                seen, moved = count, now
+            if now - moved > quiet or now - begin > longest:
+                return False
+            time.sleep(0.02)
+        return True
 
     def _close_sockets(self):
         for name in ("_tap", "_listener"):
@@ -850,8 +878,10 @@ class StreamCore:
         except OSError as e:
             self._fail(f"Could not start FFmpeg: {e}")
             return
-        for target in (self._writer, self._read_progress, self._read_errors):
+        for target in (self._read_progress, self._read_errors):
             threading.Thread(target=target, args=(self.proc,), daemon=True).start()
+        self._writing = threading.Thread(target=self._writer, args=(self.proc,), daemon=True)
+        self._writing.start()
 
     def _writer(self, proc):
         """Send exactly `fps` pictures a second on the wall clock, DELAY behind the capture.
@@ -863,6 +893,8 @@ class StreamCore:
         fps = self._cfg["fps"]
         iv = 1.0 / fps
         while self._run and not self._frames:
+            if self._end is not None:
+                return
             time.sleep(0.002)
         ts = time.perf_counter()
         self._clock0 = ts
@@ -872,6 +904,8 @@ class StreamCore:
             while self._run and self.proc is proc:
                 due = ts + n * iv
                 now = time.perf_counter()
+                if self._end is not None and due - DELAY > self._end:
+                    break                    # every picture from before the end has had its place
                 if now < due:
                     time.sleep(min(due - now, 0.004))
                     continue
@@ -956,10 +990,11 @@ class StreamCore:
             while self._run and self._clock0 is None:
                 time.sleep(0.005)
             ts = self._clock0
-            while self._run and (self._switch_t is None or not self._audio_real):
+            over = lambda: self._end is not None and time.perf_counter() > self._end + DELAY
+            while self._run and not over() and (self._switch_t is None or not self._audio_real):
                 silence(int((time.perf_counter() - ts) * rate))
                 time.sleep(0.01)
-            if self._run:
+            if self._run and self._switch_t is not None and self._audio_real:
                 silence(int(round((self._switch_t - ts + DELAY) * rate)))
             starved = time.perf_counter()
             while self._run:
@@ -967,6 +1002,8 @@ class StreamCore:
                     put(self._audio_q.popleft())
                     starved = time.perf_counter()
                     continue
+                if self._end is not None:
+                    break
                 time.sleep(0.005)
                 now = time.perf_counter()
                 if now - starved > 0.3:       # the audio device stalled: fill the hole, keep the timeline

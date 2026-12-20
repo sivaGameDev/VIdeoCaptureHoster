@@ -19,7 +19,7 @@ from stream_engine import find_ffmpeg
 from ui_widgets import CardGrid, Gauge, OverlayEditor, Page, SceneCard, Slot, Tile, button, put_text, restyle, row
 from version import VERSION
 
-SHORTCUTS = (("Space", "Open or close the Render Screen"), ("F11", "Fullscreen Render Screen"),
+SHORTCUTS = (("Space", "Open or close the Render Screen (start or stop display capture)"), ("F11", "Fullscreen Render Screen"),
              ("F12", "Screenshot"), ("Ctrl + R", "Start or stop recording"))
 SCREEN_KEYS = (("Esc", "Leave fullscreen"), ("F2", "Stats panel on or off"), ("F", "FSR upscaling on or off"),
                ("G", "Frame generation on or off"), ("H", "Panel vertical or horizontal"),
@@ -128,21 +128,24 @@ class DashboardPage(Page):
         put_text(self.st_state, w.stream_text())
         self.st_state.setStyleSheet(f"color: {w.stream_color()}; font-weight: 700;")
         put_text(self.st_lines[1], w.last_stream_text())
-        opened, streaming = w.render is not None, live.streaming
-        put_text(self.btn_screen, "CLOSE RENDER SCREEN" if opened else "OPEN RENDER SCREEN")
+        opened, streaming = w.capturing, live.streaming
+        display = w.on_display if opened else w.setup_form.for_display()
+        put_text(self.btn_screen, ("STOP" if opened else "START") + " DISPLAY CAPTURE" if display else
+                 "CLOSE RENDER SCREEN" if opened else "OPEN RENDER SCREEN")
         self.btn_screen.setEnabled((opened or w.setup_form.cmb_dev.currentData() is not None) and not streaming)
         self.btn_screen.setToolTip("Locked while live: closing it would cut the stream." if streaming else
+                                   "The display is captured without a window of its own (Space)." if display else
                                    "The game picture opens in its own window (Space).")
-        put_text(self.btn_live, "END STREAM" if streaming else "GO LIVE" if live.btn_go.isEnabled() else w.stream_text())
+        put_text(self.btn_live, "END STREAM" if streaming else "CLOSE NOW" if live.finishing else "GO LIVE" if live.btn_go.isEnabled() else w.stream_text())
         self.btn_live.setEnabled(live.btn_go.isEnabled())
         restyle(self.btn_live, "danger" if streaming else "")
         rec = live.engine.recording
         put_text(self.btn_rec, "STOP RECORDING" if rec else "RECORD")
         restyle(self.btn_rec, "recording" if rec else "")
         self.btn_rec.setEnabled(opened)
-        self.btn_rec.setToolTip("" if opened else "Open the Render Screen first.")
+        self.btn_rec.setToolTip("" if opened else "Start the capture first.")
         self.btn_shot.setEnabled(f is not None)
-        self.btn_shot.setToolTip("" if f is not None else "Open the Render Screen first.")
+        self.btn_shot.setToolTip("" if f is not None else "Start the capture first.")
         self.btn_dash.setEnabled(signed)
         real = w.real_fps()
         self.gauges["fps"].set(100 * real / fps if real and fps else None, f"{real:.0f}" if real is not None else "—")
@@ -179,7 +182,7 @@ class FormPage(Page):
             s.put(w)
 
     def sync(self):
-        self.btn_apply.setVisible(self.win.render is not None)
+        self.btn_apply.setVisible(self.win.capturing)
         live = self.win.live.streaming
         self.btn_apply.setEnabled(not live and self.win.form_changed)
         self.btn_apply.setToolTip("Locked while live: applying restarts the capture." if live else
@@ -375,7 +378,7 @@ class StreamingPage(Page):
         restyle(L.btn_go, "danger" if L.streaming else "primary")
         if L.btn_go.text() == "…":
             L.btn_go.setText(L.lbl_state.text())
-        running = L.engine.state != "off" or L._busy
+        running = L.engine.state != "off" or L._busy or L.finishing
         why = "Locked while live. End the stream to change this." if L.streaming else "Locked while recording. Stop it to change this."
         for w, tip in self.lockable:
             if w.isEnabled():

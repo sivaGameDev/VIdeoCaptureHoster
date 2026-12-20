@@ -2,7 +2,7 @@
 
 ![CaptureStream](assets/banner.jpg)
 
-A desktop app for Windows that shows a live preview from a capture card or webcam, with audio.
+A desktop app for Windows that shows a live preview from a capture card, a webcam or a screen of the PC itself, with audio.
 It also streams to YouTube in H.265, records, and shows honest system usage while it runs.
 
 ## Download
@@ -21,6 +21,15 @@ supported in the code but untested. Reports from other PCs are welcome.
 ## Features
 - **Video source** (chosen in the Render Screen setup): any capture card or webcam Windows can see. Pick the resolution, the FPS and the
   pixel format (NV12/YUY2 raw = lowest latency, MJPEG = less USB bandwidth).
+- **Display capture** (source type "Display capture"): a screen of this PC as the source, for when there is no capture card.
+  60 or 30 fps, in the screen's own size or smaller. Needs FFmpeg 6 or newer. Good to know:
+  - Viewers see everything on that screen, notifications and private windows too. The app never picks it by itself.
+  - The sound is the chosen audio input. The PC's own sound is only there if Windows offers it as an input ("Stereo Mix").
+  - It needs processor power a capture card does not: measured on the PC above, about 80% of one core at 60 fps in 1080p,
+    roughly half of that at 30 fps. Nothing of it runs while another source is in use.
+  - There is no Render Screen, as you already see the display: **Start display capture** runs it without a window, and Go Live
+    starts it by itself. Upscaling, frame generation and the stats panel belong to the Render Screen and are off.
+  - The audio input is not played on your speakers, so that your microphone does not echo; viewers hear it.
 - **Audio**: choose the input (for example the capture card's own "USB3 Digital Audio") and the output
   you hear it on. There is a volume slider and a mute switch.
 - **Real FPS**: the frame rate actually measured, frame time (average and max), and the signal resolution.
@@ -130,6 +139,10 @@ beside the app.
   in Task Manager while live), so drawing the window cannot hold it up. Frames wait 0.2 s in a timing buffer
   so a late one still gets its place, and about 20 s of encoded stream can wait for a slow network before
   anything is dropped.
+- **End stream:** everything captured up to the click is still sent, also what waits for a slow connection; then the
+  app disconnects. With the YouTube sign-in it closes the broadcast only after the viewers' delay (30 s normal, 15 s
+  low, 8 s ultra-low), so that they see the end too; **Close now** skips that wait. With a stream key YouTube
+  closes the broadcast itself.
 - **Direct stream (core source only):** on by default. The captured picture goes straight to the encoder
   exactly as it comes from the capture device and is encoded once; the logo and scene options are hidden.
   Untick it to use the extras below. There is no canvas and no second encode in either mode.

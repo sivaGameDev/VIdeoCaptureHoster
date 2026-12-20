@@ -16,9 +16,12 @@ from PySide6.QtCore import QSettings
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QApplication
 
+import display_capture
+import render_screen
 import scenes
 import secret_store
 import stream_core
+from display_capture import DisplayDevice
 from stream_core import PLANES, fps_text, logo_filter, marked, mask
 
 app = QApplication.instance() or QApplication([])
@@ -109,6 +112,70 @@ class Encoder(unittest.TestCase):
         pc = {("h264_amf", "quality"): 30, ("h264_amf", "balanced"): 50, ("h264_amf", "speed"): 66, ("libx264", "speed"): 75}
         self.assertEqual(self.pick(pc, codec="h264"), ("h264_amf", "speed"))
         self.assertIsNone(self.pick(pc))
+
+
+class Display(unittest.TestCase):
+    def setUp(self):
+        self.one = DisplayDevice(0, 0, r"\\.\DISPLAY1", 0, 0, 1920, 1080)
+        self.two = DisplayDevice(0, 1, r"\\.\DISPLAY2", 1920, 0, 2560, 1440)
+
+    def test_the_desktop_is_never_chosen_by_itself(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(render_screen, "video_devices", lambda: [self.one, self.two]):
+            ini = QSettings(os.path.join(folder, "t.ini"), QSettings.IniFormat)
+            form = render_screen.SetupDialog(ini)
+            self.assertEqual(form.cmb_type.currentData(), "Capture card")
+            self.assertFalse(form.btn_go.isEnabled())
+            self.assertFalse(form.save())
+            form.cmb_type.setCurrentIndex(form.cmb_type.findData(render_screen.DISPLAY))
+            form.cmb_dev.setCurrentIndex(1)
+            self.assertIn("START DISPLAY CAPTURE", form.btn_go.text())
+            self.assertFalse(form.cmb_screen.isEnabled())             # no Render Screen for a display
+            self.assertTrue(form.save())
+            self.assertEqual(bytes(ini.value("video_id")), self.two.id())
+            self.assertEqual(render_screen.SetupDialog(ini).cmb_dev.currentData(), self.two)
+            ini.sync()
+
+    def test_only_the_chosen_display_is_used(self):
+        with mock.patch.object(display_capture, "video_devices", lambda: [self.one, self.two]):
+            self.assertEqual(display_capture.chosen_devices(b"a card"), [])
+            self.assertEqual(display_capture.chosen_devices(self.two.id()), [self.two])
+        with mock.patch.object(display_capture, "video_devices", lambda: [self.one]):
+            self.assertEqual(display_capture.chosen_devices(self.two.id(), self.two), [self.two])
+            self.assertEqual(display_capture.chosen_devices(self.two.id()), [])
+
+    def test_times_are_even(self):
+        late = [0, .012, .001, .015, .003] * 40                      # seconds each picture arrives late
+        last, times = 0.0, []
+        for i, x in enumerate(late):
+            now = 100 + i / 60 + x
+            last = display_capture.steady(last, now, 1 / 60)
+            self.assertLessEqual(last, now)
+            times.append(last)
+        gaps = [b - a for a, b in zip(times[60:], times[61:])]
+        self.assertLess(max(gaps) - min(gaps), 0.004)
+        self.assertEqual(display_capture.steady(last, last + 3, 1 / 60), last + 3)
+
+    def test_sizes_are_even(self):
+        odd = DisplayDevice(0, 0, "x", 0, 0, 1367, 769)
+        for f in odd.videoFormats() + self.two.videoFormats():
+            self.assertEqual((f.resolution().width() % 2, f.resolution().height() % 2), (0, 0))
+
+
+class Ending(unittest.TestCase):
+    """What was captured before the end of a stream still has to reach the viewers."""
+
+    def test_waits_while_data_moves(self):
+        core, polls = stream_core.StreamCore(lambda *a: None), []
+
+        def ready():
+            polls.append(1)
+            core._tap_bytes += 1
+            return len(polls) > 20                                   # about 0.4 s, longer than `quiet`
+        self.assertTrue(core._drained(ready, quiet=0.15))
+
+    def test_gives_up_when_nothing_moves(self):
+        self.assertFalse(stream_core.StreamCore(lambda *a: None)._drained(lambda: False, quiet=0.1))
 
 
 class Project(unittest.TestCase):

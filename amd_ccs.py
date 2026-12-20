@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (QApplication, QBoxLayout, QCheckBox, QComboBox, Q
                                QStackedWidget,
                                QVBoxLayout, QWidget)
 
+from display_capture import DisplayCapture, chosen_devices, is_display
 from live_panel import LiveController
 from render_screen import RenderScreen, SetupDialog, parse_items
 from sysmon import SystemMonitor, hardware_info
@@ -381,6 +382,7 @@ class MainWindow(QMainWindow):
         self.dropped = None                  # None: the source puts no time on its frames, so nobody can know
         self._stamp = None                   # the time the source put on the latest frame, in microseconds
         self.render = None  # the Render Screen output window, when open
+        self.on_display = False              # a display is being captured: that has no Render Screen
         self.hw = {}
         threading.Thread(target=lambda: setattr(self, "hw", hardware_info()), daemon=True).start()
         self._tick = 0
@@ -509,7 +511,7 @@ class MainWindow(QMainWindow):
         f.rescanClicked.connect(self._rescan)
         f.statsGpuChanged.connect(lambda gid: setattr(self.monitor, "gpu_id", gid))
         f.show_card(self.render.card if self.render is not None else "")
-        f.set_running(self.render is not None)
+        f.set_running(self.capturing, self.on_display)
         self.setup_form = f
         self.setup_scroll.setWidget(f)
 
@@ -724,10 +726,10 @@ class MainWindow(QMainWindow):
         self._updating = True
         self.cmb_video.clear()
         sel = 0
-        for i, d in enumerate(QMediaDevices.videoInputs()):
-            self.cmb_video.addItem(d.description(), d)
+        for d in chosen_devices(cur_id, cur):
             if bytes(d.id()) == bytes(cur_id or b""):
-                sel = i
+                sel = self.cmb_video.count()
+            self.cmb_video.addItem(d.description(), d)
         if not self.cmb_video.count():
             self.cmb_video.addItem("No video devices found", None)
         self.cmb_video.setCurrentIndex(sel)
@@ -893,19 +895,43 @@ class MainWindow(QMainWindow):
         if self.camera is not None:
             self.camera.stop()
             self.camera.deleteLater()
-        self.camera = QCamera(d, self)
-        self.camera.errorOccurred.connect(lambda _e, msg: self._toast(f"Video error: {msg}"))
+        f, display = self._selected_format(), is_display(d)
+        self.camera = DisplayCapture(d, f, self) if display else QCamera(d, self)
+        self.camera.errorOccurred.connect(self._on_video_error)
         self.camera.activeChanged.connect(self._on_active)
-        f = self._selected_format()
-        if f is not None:
+        if display:
+            self.camera.frameReady.connect(self._on_display_frame)
+        elif f is not None:
             self.camera.setCameraFormat(f)
-        self.session.setCamera(self.camera)
+        self.session.setCamera(None if display else self.camera)
+        # a capture card's sound is played here; with a display that would be the user's own microphone or PC sound
+        self.session.setAudioInput(None if display else self.audio_in)
         self.frame_times.clear()
         self.frames_total = 0
         self.hitches = 0
         self.dropped = None                  # None: the source puts no time on its frames, so nobody can know
         self._stamp = None                   # the time the source put on the latest frame, in microseconds
         self.camera.start()
+
+    def _on_display_frame(self, frame):
+        if self.sender() is self.camera:
+            self.camera.taken()
+            self._on_frame(frame)
+
+    @property
+    def capturing(self):
+        """The source is running: a capture card in its Render Screen, or a display."""
+        return self.render is not None or self.on_display
+
+    def _on_video_error(self, _error, msg):
+        self._toast(f"Video error: {msg}")
+        if self.on_display and not self.camera.isActive():       # it has given up
+            QTimer.singleShot(0, self._display_ended)
+
+    def _display_ended(self):
+        if self.on_display:
+            self.close_render()
+            self.stop_capture()
 
     def stop_capture(self):
         if self.camera is not None:
@@ -922,10 +948,10 @@ class MainWindow(QMainWindow):
             self.start_capture()
 
     def toggle_render(self):
-        if self.render is not None and self.live.streaming:
-            self._toast("You are live: end the stream first (closing the Render Screen would cut it).")
+        if self.capturing and self.live.streaming:
+            self._toast("You are live: end the stream first (this would cut it).")
             return
-        if self.render is not None:
+        if self.capturing:
             self.close_render()
             self.stop_capture()
         else:
@@ -944,6 +970,11 @@ class MainWindow(QMainWindow):
             self._refresh_audio_devices()
         finally:
             self._prefer_saved = False
+        if is_display(self.cmb_video.currentData()):             # already in front of the user: no second window
+            self.on_display = True
+            self.start_capture()
+            self.setup_form.set_running(True, True)
+            return
         self.render = RenderScreen(show_stats=self.settings.value("rs_stats", True, bool),
                                    fsr=self.settings.value("rs_fsr", "OFF") == "FSR1",
                                    sharpness=int(self.settings.value("rs_sharp", 80)),
@@ -984,7 +1015,7 @@ class MainWindow(QMainWindow):
         if self.live.streaming:
             self._toast("You are live: end the stream before applying changes (it restarts the capture).")
             return
-        if self.render is not None:
+        if self.capturing:
             self.close_render()
             self.stop_capture()
         self.open_render()
@@ -996,6 +1027,7 @@ class MainWindow(QMainWindow):
 
     def close_render(self):
         self.live.capture_stopped()
+        self.on_display = False
         if self.render is not None:
             r = self.render
             self.render = None
@@ -1072,7 +1104,8 @@ class MainWindow(QMainWindow):
             expected = 1.0 / target
             if gap > 2.5 * expected:
                 self.hitches += 1
-        self._count_lost(frame.startTime(), now, target)
+        if not isinstance(self.camera, DisplayCapture):      # its times are worked out here, so they cannot tell
+            self._count_lost(frame.startTime(), now, target)
         self.frame_times.append(now)
         self.frames_total += 1
         self.last_frame = frame
@@ -1122,7 +1155,7 @@ class MainWindow(QMainWindow):
         if self.render is not None:
             self.render.toggle_fullscreen()
         else:
-            self._toast("Open the Render Screen first.")
+            self._toast("Display capture has no Render Screen." if self.on_display else "Open the Render Screen first.")
 
     def _out_dir(self, kind="rec"):
         """Where recordings ("rec") or screenshots ("shot") go: the chosen folder, else Videos\\CaptureStream."""

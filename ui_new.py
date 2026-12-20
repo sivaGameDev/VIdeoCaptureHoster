@@ -84,7 +84,7 @@ class NewWindow(core.MainWindow):
         self.log("CaptureStream started")
         self.touch()
         if str(self.settings.value("start_render", "false")).lower() == "true":
-            QTimer.singleShot(1500, lambda: self.render is None and self.open_render())
+            QTimer.singleShot(1500, lambda: None if self.capturing or self.setup_form.for_display() else self.open_render())
 
     # ------------------------------------------------ building
     def _build_ui(self):
@@ -206,7 +206,7 @@ class NewWindow(core.MainWindow):
                   f.cmb_rgpu, f.cmb_fsr, f.cmb_fgen):
             c.currentIndexChanged.connect(self._form_edited)
         f.sld_sharp.valueChanged.connect(self._form_edited)
-        f.set_running(self.render is not None)
+        f.set_running(self.capturing, self.on_display)
         f.show_card(self.render.card if self.render is not None else "")
         f.statsGpuChanged.connect(lambda gid: setattr(self.monitor, "gpu_id", gid))
         if old is not None:
@@ -219,7 +219,7 @@ class NewWindow(core.MainWindow):
 
     def _keep_form(self):
         """Render Screen closed: a choice counts at once. While it is open it waits for APPLY CHANGES."""
-        if self.render is None and self.setup_form.save():
+        if not self.capturing and self.setup_form.save():
             self._load_saved()
         self.touch()
 
@@ -305,6 +305,8 @@ class NewWindow(core.MainWindow):
         L = self.live
         if L._busy and L.engine.state == "off" and L.lbl_state.text() == "PREPARING…":
             return "● PREPARING…"
+        if L.finishing:
+            return "● FINISHING…"
         if not L.engine.streaming or L.engine.state == "off":
             return "● OFFLINE"
         return {"live": "● LIVE", "starting": "● CONNECTING…", "ending": "● ENDING…"}.get(L.engine.state, "● OFFLINE")

@@ -226,6 +226,7 @@ class StreamEngine(QObject):
         self._audio_src = self._audio_io = None
         self._stamp0 = None        # device frame stamp -> this PC's clock
         self._lost = 0             # frames with no room left in shared memory
+        self.all_sent = False      # the last stream was sent to its very end
         self._died.connect(self._on_died)
 
     @property
@@ -273,9 +274,12 @@ class StreamEngine(QObject):
         return True
 
     def stop(self):
-        """End the stream cleanly (what is queued is still sent; a recording becomes its MP4)."""
+        """End the stream cleanly (all that was captured until now is still sent; a recording becomes its MP4)."""
         if self.state in ("off", "ending"):
             return
+        self.all_sent = False
+        if self._audio_io is not None:
+            self._on_audio()                 # the last bit of sound
         self._set_state("ending")
         self._stop_audio()
         self._w.send("stop")
@@ -442,6 +446,7 @@ class StreamEngine(QObject):
             self.stats = s
             self.statsChanged.emit(s)
         elif name == "off":
+            self.all_sent = bool(args and args[0])
             self._set_state("off")
         elif name == "media_failed":
             self.mediaFailed.emit(args[0])

@@ -2,7 +2,7 @@ CaptureStream
 =============
 
 1. Unzip this folder anywhere (do not run the app from inside the zip).
-2. For streaming and recording, CaptureStream needs FFmpeg, which is a separate program. Either
+2. For streaming, recording and display capture, CaptureStream needs FFmpeg, which is a separate program. Either
    - open a terminal, run:   winget install Gyan.FFmpeg   and start CaptureStream again, or
    - put your own ffmpeg.exe beside CaptureStream.exe.
    Watching the capture card works without it.

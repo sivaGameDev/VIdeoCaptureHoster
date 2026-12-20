@@ -47,6 +47,8 @@ OUT_FPS = (60, 50, 48, 30, 24)                # 0 = same as the capture
 LOGO_POS = (("off", "Off"), ("tl", "Top left"), ("tr", "Top right"), ("bl", "Bottom left"), ("br", "Bottom right"))
 LOGO_SIZES = (5, 8, 10, 12, 15, 20)           # % of the picture height
 LOGO_OPACITY = (100, 80, 60, 40)
+# seconds viewers are behind, by the latency setting, with a little to spare (YouTube itself waits about a minute)
+HOLD = {"normal": 30, "low": 15, "ultraLow": 8}
 IMAGES = "Images (*.png *.jpg *.jpeg *.bmp *.webp)"
 STUDIO_URL = "https://studio.youtube.com/channel/UC/livestreaming"
 ACCENT = "#ED1C24"
@@ -149,6 +151,10 @@ class LiveController(QObject):
         self.s = win.settings
         self.engine = StreamEngine(self)
         self.broadcast = None                # the YouTube broadcast this app created, while live
+        self._ending, self._why = False, ""
+        self._closing = None                 # the broadcast to close once its viewers have seen everything
+        self._close_at = None                # when that is
+        self._hold = HOLD["normal"]
         self._busy = False
         self._signing = False
         self._channel = ""
@@ -177,6 +183,7 @@ class LiveController(QObject):
         self.engine.mediaFailed.connect(lambda p: self._note(f"Cannot play {os.path.basename(p)} in the scene."))
         self.poll = QTimer(self, interval=30000, timeout=self._poll_youtube)
         self.clock = QTimer(self, interval=1000, timeout=self._tick)
+        self._wait = QTimer(self, interval=500, timeout=self._wait_for_viewers)
         self._refresh()
         if self.yt.signed_in:
             self._bg(self.yt.channel_name, self._got_channel)
@@ -383,7 +390,7 @@ class LiveController(QObject):
 
     def _refresh(self):
         """Show the right controls for: no Google setup / signed out / signed in, and offline / live."""
-        live = self.engine.state != "off" or self._busy
+        live = self.engine.state != "off" or self._busy or self.finishing
         signed = self.yt.signed_in
         self.btn_setup.setVisible(not self.yt.ready and not live)
         self.btn_sign.setVisible(self.yt.ready)
@@ -423,10 +430,12 @@ class LiveController(QObject):
         self.lbl_hint.setVisible(not signed or self.planned is not None)
         self.btn_watch.setVisible(self.broadcast is not None)
         rec_only = self.engine.state != "off" and not self.engine.streaming
-        self.btn_go.setText("■  END STREAM" if self.streaming else
+        self.btn_go.setText("■  END STREAM" if self.streaming else "■  CLOSE NOW" if self.finishing else
                             ("●  GO LIVE" if rec_only or not live else "…"))
-        self.btn_go.setEnabled(self.streaming or not live)
-        self.btn_go.setToolTip("Recording: stop it first. Go Live, then press Record, and the recording is a "
+        self.btn_go.setEnabled(self.streaming or self.finishing or not live)
+        self.btn_go.setToolTip("Everything has been sent. Viewers are some seconds behind and still watching the end. "
+                               "Press to close the broadcast without waiting for them." if self.finishing else
+                               "Recording: stop it first. Go Live, then press Record, and the recording is a "
                                "copy of the stream's own encode." if rec_only else "")
         cached = self._cached_encoder()
         ow, oh, ofps = self._out_mode()
@@ -490,8 +499,8 @@ class LiveController(QObject):
         if e.active:
             e.record_start(path)
             return
-        if self.win.render is None:
-            self.win._toast("Open the Render Screen before recording.")
+        if not self.win.capturing:
+            self.win._toast("Start the capture before recording: open the Render Screen, or start display capture.")
             return
         self._busy = True
         self._refresh()
@@ -500,8 +509,8 @@ class LiveController(QObject):
         def ready(res):
             self._busy = False
             ok, val = res
-            if not ok or self.win.render is None:
-                self.win._toast(val if not ok else "Not recording: the Render Screen was closed.")
+            if not ok or not self.win.capturing:
+                self.win._toast(val if not ok else "Not recording: the capture was stopped.")
                 self._refresh()
                 return
             self._save_encoder(val)
@@ -884,11 +893,13 @@ class LiveController(QObject):
     def toggle(self):
         if self.streaming:
             self.end()
+        elif self.finishing:
+            self._close_broadcast()
         else:
             self.go_live()
 
     def go_live(self):
-        if self._busy or self.engine.state != "off":
+        if self._busy or self.finishing or self.engine.state != "off":
             return
         if not find_ffmpeg():
             self._note("FFmpeg was not found. Install FFmpeg or put ffmpeg.exe beside the app.")
@@ -898,9 +909,9 @@ class LiveController(QObject):
         if not signed and not key:
             self._note("Sign in to YouTube, or paste your stream key first.")
             return
-        if self.win.render is None:
+        if not self.win.capturing:
             self.win.open_render()            # the stream needs the capture running
-            if self.win.render is None:
+            if not self.win.capturing:
                 return
         title = self.edt_title.text().strip() or "Live stream"
         planned = self.planned if signed else None
@@ -936,14 +947,15 @@ class LiveController(QObject):
                 return
             enc, b = val
             self._save_encoder(enc)
-            if self.win.render is None:       # the Render Screen was closed meanwhile
+            if not self.win.capturing:       # the capture was stopped meanwhile
                 if b:
                     self._bg(lambda: self.yt.end_broadcast(b["id"]), lambda _r: None)
                 self.lbl_state.setText("OFFLINE")
-                self._note("Not started: the Render Screen was closed.")
+                self._note("Not started: the capture was stopped.")
                 self._refresh()
                 return
             self.broadcast = b
+            self._hold = HOLD["normal"] if planned else HOLD.get(details["latency"], HOLD["normal"])
             self.planned = None
             if b:
                 self._set_vis(b["privacy"])
@@ -960,16 +972,49 @@ class LiveController(QObject):
     def end(self, why=""):
         if self.engine.state == "off" or not self.engine.streaming:
             return
+        self._closing, self._why = self.broadcast, why or "Stream ended."
+        self._ending = True
+        self._note("Sending everything captured until now…")
         self.engine.stop()
-        b = self.broadcast
-        if b:
-            self._bg(lambda: self.yt.end_broadcast(b["id"]), lambda _r: None)
-        self._note(why or "Stream ended.")
+
+    @property
+    def finishing(self):
+        """Everything was sent; the broadcast stays open until its viewers, who are behind, have seen it."""
+        return self._close_at is not None
+
+    def _sent(self):
+        """The stream process is done. Closing the broadcast now would cut off what viewers have not seen yet."""
+        self._ending = False
+        if not self.engine.all_sent:
+            self._why += " Not everything could be sent: the connection was too slow or was lost."
+        if self._closing:
+            self._close_at = time.time() + self._hold
+            self._wait.start()
+            self._wait_for_viewers()
+        else:
+            self._note(self._why)
+
+    def _wait_for_viewers(self):
+        left = int(self._close_at - time.time() + 0.999)
+        if left <= 0:
+            self._close_broadcast()
+            return
+        self.lbl_state.setText(f"FINISHING…  {left} s")
+        self._note(f"{self._why} Viewers are still watching the last seconds; the broadcast closes in {left} s.")
+
+    def _close_broadcast(self):
+        b, self._closing, self._close_at = self._closing, None, None
+        self._wait.stop()
+        self.lbl_state.setText("OFFLINE")
+        self._bg(lambda: self.yt.end_broadcast(b["id"]), lambda r: None if r[0] else self._note(
+            f"{self._why} YouTube closes the broadcast by itself in about a minute ({r[1]})"))
+        self._note(self._why)
+        self._refresh()
 
     def capture_stopped(self):
         """The Render Screen closed: without capture there is nothing to send."""
         if self.streaming:
-            self.end("Stream ended: the Render Screen was closed.")
+            self.end("Stream ended: the capture was stopped.")
         elif self.engine.active:
             self.engine.stop()               # a recording-only run: finish the file
 
@@ -977,7 +1022,7 @@ class LiveController(QObject):
         """App is closing: finish the upload cleanly. YouTube ends the broadcast itself when the stream stops."""
         if self.engine.state != "off":
             self.engine.stop()
-            deadline = time.time() + 7
+            deadline = time.time() + 20
             while self.engine.state != "off" and time.time() < deadline:
                 time.sleep(0.05)
         deadline = time.time() + 45          # let a recording become its MP4 (else the .part.ts file stays)
@@ -1000,6 +1045,8 @@ class LiveController(QObject):
             self.lbl_state.setStyleSheet("")
             self.broadcast = None
             self.yt_line = ""
+            if self._ending:
+                self._sent()
         elif state == "starting":
             self.lbl_state.setText("CONNECTING…")
         elif state == "ending":

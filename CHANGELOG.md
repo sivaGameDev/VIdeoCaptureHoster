@@ -1,5 +1,13 @@
 # Changes
 
+## 2.1.0
+
+- Display capture: a screen of this PC as the source, when there is no capture card or by choice. Needs FFmpeg 6 or newer.
+  It is never chosen by itself, and it runs without a Render Screen.
+- Ending a stream no longer cuts off its last seconds: everything captured is sent first, and the broadcast is closed
+  only after the viewers, who are some seconds behind, have seen it.
+- New start-up picture.
+
 ## 2.0.0
 
 First public release.
