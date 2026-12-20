@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -17,6 +18,7 @@ from PySide6.QtWidgets import QApplication
 
 import scenes
 import secret_store
+import stream_core
 from stream_core import PLANES, fps_text, logo_filter, marked, mask
 
 app = QApplication.instance() or QApplication([])
@@ -85,6 +87,28 @@ class Stream(unittest.TestCase):
         hidden = secret_store.protect("test-value")
         self.assertNotIn("test-value", str(hidden))
         self.assertEqual(secret_store.unprotect(hidden), "test-value")
+
+
+class Encoder(unittest.TestCase):
+    def pick(self, speeds, **more):
+        with mock.patch.object(stream_core, "measure_encoder", lambda _f, e, p, *_a, **_k: speeds.get((e, p), 0)):
+            got = stream_core.pick_encoder("ffmpeg", 1920, 1080, 60, gpus=[dict(id="a", kind="amf", name="A", index=0)], **more)
+            return got and got[:2]
+
+    def test_chosen_format_is_kept(self):
+        pc = {("hevc_amf", "quality"): 100, ("h264_amf", "quality"): 50, ("h264_amf", "balanced"): 86, ("libx264", "speed"): 200}
+        self.assertEqual(self.pick(pc), ("hevc_amf", "quality"))
+        self.assertEqual(self.pick(pc, codec="hevc"), ("hevc_amf", "quality"))
+        self.assertEqual(self.pick(pc, codec="h264"), ("h264_amf", "balanced"))
+
+    def test_never_the_other_format(self):
+        self.assertIsNone(self.pick({("h264_amf", "speed"): 300, ("libx264", "speed"): 300}, codec="hevc"))
+        self.assertIsNone(self.pick({("hevc_amf", "speed"): 300}, codec="h264"))
+
+    def test_chosen_format_that_just_keeps_up(self):
+        pc = {("h264_amf", "quality"): 30, ("h264_amf", "balanced"): 50, ("h264_amf", "speed"): 66, ("libx264", "speed"): 75}
+        self.assertEqual(self.pick(pc, codec="h264"), ("h264_amf", "speed"))
+        self.assertIsNone(self.pick(pc))
 
 
 class Project(unittest.TestCase):

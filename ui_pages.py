@@ -272,7 +272,7 @@ class StreamingPage(Page):
         super().__init__("Streaming", "Set up once, then go live with one button")
         self.win = win
         L = self.live = win.live
-        for w in (L.cmb_vis, L.cmb_out, L.cmb_ofps, L.cmb_kbps, L.cmb_rc, L.cmb_akbps, L.cmb_gpu, L.cmb_logo, L.cmb_lsize, L.cmb_lop, L.cmb_scene):
+        for w in (L.cmb_vis, L.cmb_out, L.cmb_ofps, L.cmb_codec, L.cmb_kbps, L.cmb_rc, L.cmb_akbps, L.cmb_gpu, L.cmb_logo, L.cmb_lsize, L.cmb_lop, L.cmb_scene):
             win.guard(w)
         cols = CardGrid(2, 430)
         self.body.addWidget(cols)
@@ -341,7 +341,7 @@ class StreamingPage(Page):
         c = GlassPanel("Stream details")
         left.layout().addWidget(c)
         for name, w in (("Title", L.edt_title), ("Visibility", L.cmb_vis), ("Resolution", L.cmb_out),
-                        ("Frame rate", L.cmb_ofps), ("Video bitrate", L.cmb_kbps), ("Bitrate mode", L.cmb_rc), ("Audio bitrate", L.cmb_akbps),
+                        ("Frame rate", L.cmb_ofps), ("Video format", L.cmb_codec), ("Video bitrate", L.cmb_kbps), ("Bitrate mode", L.cmb_rc), ("Audio bitrate", L.cmb_akbps),
                         ("Encoding GPU", L.cmb_gpu)):
             c.body.addWidget(row(name, w))
 
@@ -360,7 +360,7 @@ class StreamingPage(Page):
         c.body.addWidget(L.logo_preview)               # L.show_preview decides when it is there
         left.layout().addStretch(1)
         self.body.addStretch(1)
-        self.lockable = [(w, w.toolTip()) for w in (L.edt_title, L.cmb_out, L.cmb_ofps, L.cmb_kbps, L.cmb_rc, L.cmb_akbps, L.cmb_gpu, L.chk_direct,
+        self.lockable = [(w, w.toolTip()) for w in (L.edt_title, L.cmb_out, L.cmb_ofps, L.cmb_codec, L.cmb_kbps, L.cmb_rc, L.cmb_akbps, L.cmb_gpu, L.chk_direct,
                                                     L.cmb_logo, L.btn_logo, L.cmb_lsize, L.cmb_lop, L.chk_preview, L.edt_key, L.btn_test,
                                                     L.btn_sign, L.cmb_vis)]
 

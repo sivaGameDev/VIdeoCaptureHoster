@@ -29,7 +29,7 @@ supported in the code but untested. Reports from other PCs are welcome.
   read and write speed; network download and upload speed; PC uptime.
 - **Fullscreen** (double-click the video or press F11; Esc to leave), **screenshot** (F12),
   **record** to MP4 (Ctrl+R). Files go to `Videos\CaptureStream`. The recording goes through the same
-  encoder as the live stream (H.265 on the GPU, needs FFmpeg) with the resolution, frame rate and bitrates
+  encoder as the live stream (H.265 or H.264, on the GPU where possible, needs FFmpeg) with the resolution, frame rate and bitrates
   chosen in the Go live panel. While live, the file is a copy of the stream's own encode, so recording
   adds no second encode; start and stop it freely. When not live, the encoder runs just for the file; to
   stream as well, stop the recording, Go Live, then press Record again.
@@ -119,6 +119,8 @@ beside the app.
   resolution and keeps the best-looking one that holds the frame rate with room to spare: H.265 on the GPU
   first (AMD, NVIDIA, Intel), then H.264 on the GPU, then H.264 on the CPU. Constant bitrate, key frame
   every 2 seconds, AAC audio.
+- **Video format:** Automatic (as above), or always H.265, or always H.264. H.265 usually looks better at the same bitrate; H.264 can
+  be opened by every player and editor. Recordings use the same format. If the chosen format only just keeps up, the app says so.
 - **Resolution:** same as the capture, or 1440p / 1080p / 720p / 480p. Larger than the capture adds no detail.
 - **Frame rate:** same as the capture, or 60 / 50 / 48 / 30 / 24. Never raised above the capture's rate;
   rates that do not divide it evenly (48 from 60) look less smooth.

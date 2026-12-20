@@ -38,6 +38,7 @@ CANDIDATES = [("hevc_amf", "quality"), ("hevc_nvenc", "quality"), ("hevc_qsv", "
               ("hevc_amf", "balanced"), ("hevc_nvenc", "balanced"), ("hevc_qsv", "balanced"),
               ("hevc_amf", "speed"), ("hevc_nvenc", "speed"), ("hevc_qsv", "speed"),
               ("h264_amf", "quality"), ("h264_nvenc", "quality"), ("h264_qsv", "quality"),
+              ("h264_amf", "balanced"), ("h264_nvenc", "balanced"), ("h264_qsv", "balanced"),
               ("h264_amf", "speed"), ("h264_nvenc", "speed"), ("h264_qsv", "speed"),
               ("libx264", "speed")]
 ENCODER_LABEL = {"hevc_amf": "H.265 · AMD GPU", "hevc_nvenc": "H.265 · NVIDIA GPU", "hevc_qsv": "H.265 · Intel GPU",
@@ -121,20 +122,22 @@ def measure_encoder(ffmpeg, encoder, preset, width, height, fps, kbps=12000, sec
     return (frames[-1] / took) if frames and took > 0 else 0.0
 
 
-def pick_encoder(ffmpeg, width, height, fps, headroom=1.35, progress=None, gpus=(), software=True):
+def pick_encoder(ffmpeg, width, height, fps, headroom=1.35, progress=None, gpus=(), software=True, codec=""):
     """Best-quality encoder that keeps up with the frame rate on this PC, with room to spare.
 
     Returns (encoder, preset, measured_fps, gpu id) or None. gpus: the cards that may be used, best first
     (gpus.list_gpus); empty leaves the card to FFmpeg. software: the processor may do it if no card can.
+    codec: "hevc" or "h264" for only that format; as that is the user's own choice, the fastest one that just
+    keeps up is taken when none has room to spare.
     Each candidate is timed for a few seconds; an encoder that fails once is not tried again on that card.
     """
     tries = []
-    for codec in ("hevc", "h264"):                       # H.265 on any card before H.264
+    for fmt in (codec,) if codec else ("hevc", "h264"):  # H.265 on any card before H.264
         for g in gpus or (None,):
-            tries += [(e, p, g) for e, p in CANDIDATES if e.startswith(codec) and (not g or e == f"{codec}_{g['kind']}")]
-    if software:
+            tries += [(e, p, g) for e, p in CANDIDATES if e.startswith(fmt) and (not g or e == f"{fmt}_{g['kind']}")]
+    if software and codec != "hevc":
         tries += [(e, p, None) for e, p in CANDIDATES if e == "libx264"]
-    dead = set()
+    dead, close = set(), None
     for enc, preset, g in tries:
         gid = g["id"] if g else ""
         if (enc, gid) in dead:
@@ -147,7 +150,9 @@ def pick_encoder(ffmpeg, width, height, fps, headroom=1.35, progress=None, gpus=
             continue
         if got >= fps * headroom:
             return enc, preset, got, gid
-    return None
+        if codec and got >= fps * 1.05 and (close is None or (g and got > close[2])):     # a card before the CPU
+            close = enc, preset, got, gid
+    return close
 
 
 def output_mode(width, height, fps, out_height=0, out_fps=0):

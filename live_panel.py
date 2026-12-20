@@ -38,7 +38,9 @@ VISIBILITY = (("private", "PRIVATE · only you"), ("unlisted", "UNLISTED · anyo
               ("public", "PUBLIC · on your channel"))
 BITRATES = (3000, 4500, 6000, 9000, 12000, 16000, 20000)
 RATE_CONTROL = (("cbr", "Constant (CBR) · recommended"), ("vbr", "Variable (VBR)"))
-BEST_KBPS = 12000                              # what YouTube advises for H.265 at 1080p60
+BEST_KBPS = 12000                              # what YouTube advises at 1080p60
+CODECS = (("", "Automatic · H.265 if it keeps up"), ("hevc", "H.265 (HEVC)"),
+          ("h264", "H.264 (AVC) · plays everywhere"))
 AUDIO_BITRATES = (96, 128, 160, 192, 256, 320)
 OUT_HEIGHTS = (1440, 1080, 720, 480)          # 0 = same as the capture
 OUT_FPS = (60, 50, 48, 30, 24)                # 0 = same as the capture
@@ -215,6 +217,13 @@ class LiveController(QObject):
         self.cmb_kbps.setCurrentIndex(max(0, self.cmb_kbps.findData(int(self.s.value("live_kbps", 12000)))))
         self.cmb_kbps.setToolTip("Video bitrate. Higher looks cleaner in fast motion but needs about 1.5x this "
                                  "much upload speed.")
+        self.cmb_codec = QComboBox()
+        for key, text in CODECS:
+            self.cmb_codec.addItem(text, key)
+        self.cmb_codec.setCurrentIndex(max(0, self.cmb_codec.findData(str(self.s.value("live_codec", "") or ""))))
+        self.cmb_codec.setToolTip("The video format of the stream and the recordings.\nH.265 usually looks better at the same bitrate, "
+                                  "and older AMD cards encode it faster.\nH.264 can be opened by every player and editor, but "
+                                  "usually needs more bitrate for the same picture.\nYouTube converts either one for its viewers.")
         self.cmb_gpu = QComboBox()
         self.cmb_gpu.addItem("Automatic · dedicated card first", "")
         for c in list_gpus():
@@ -250,7 +259,7 @@ class LiveController(QObject):
         self.cmb_akbps.setToolTip("Sound quality (AAC, stereo, 48 kHz).")
         for c, name in ((self.cmb_out, "live_out_h"), (self.cmb_ofps, "live_out_fps"),
                         (self.cmb_akbps, "live_akbps"), (self.cmb_kbps, "live_kbps"), (self.cmb_rc, "live_rc"),
-                        (self.cmb_gpu, "live_gpu")):
+                        (self.cmb_gpu, "live_gpu"), (self.cmb_codec, "live_codec")):
             c.currentIndexChanged.connect(lambda _i, c=c, name=name: (self.s.setValue(name, c.currentData()),
                                                                       self._refresh()))
         # logo over the picture
@@ -292,7 +301,7 @@ class LiveController(QObject):
         self.lbl_key = QLabel("Key", objectName="muted")
         for r, (name, w) in enumerate((("Title", self.edt_title), ("Visibility", self.cmb_vis),
                                        ("Resolution", self.cmb_out), ("Frame rate", self.cmb_ofps),
-                                       ("Video bitrate", self.cmb_kbps), ("Bitrate mode", self.cmb_rc),
+                                       ("Video format", self.cmb_codec), ("Video bitrate", self.cmb_kbps), ("Bitrate mode", self.cmb_rc),
                                        ("Audio bitrate", self.cmb_akbps), ("Encoding GPU", self.cmb_gpu))):
             g.addWidget(QLabel(name, objectName="muted"), r, 0)
             g.addWidget(w, r, 1)
@@ -307,17 +316,17 @@ class LiveController(QObject):
                                    "the capture device: no logo, no waiting scenes. Untick to show those extras.")
         self.chk_direct.setChecked(str(self.s.value("live_direct", "true")).lower() != "false")
         self.chk_direct.toggled.connect(self._direct_changed)
-        g.addWidget(self.chk_direct, 8, 1)
+        g.addWidget(self.chk_direct, 9, 1)
         self._extras = [self.cmb_logo, self.btn_logo, self.cmb_lsize, self.cmb_lop, self.cmb_scene,
                         self.btn_scene_edit, self.chk_mute]
         for r, (name, lay) in enumerate((("Logo", pair(self.cmb_logo, self.btn_logo)),
                                          ("Logo size", pair(self.cmb_lsize, self.cmb_lop)),
-                                         ("Scene", pair(self.cmb_scene, self.btn_scene_edit))), start=9):
+                                         ("Scene", pair(self.cmb_scene, self.btn_scene_edit))), start=10):
             lab = QLabel(name, objectName="muted")
             self._extras.append(lab)
             g.addWidget(lab, r, 0)
             g.addLayout(lay, r, 1)
-        g.addWidget(self.chk_mute, 12, 1)
+        g.addWidget(self.chk_mute, 13, 1)
         self.logo_preview = LogoPreview(self)          # what the stream will look like with the logo
         self.chk_preview = QCheckBox("Show logo preview")
         self.chk_preview.setToolTip("Shows the logo over a still of your game, refreshed once a second. Uses a little "
@@ -326,10 +335,10 @@ class LiveController(QObject):
         self.chk_preview.toggled.connect(lambda on: (self.s.setValue("live_preview", "true" if on else "false"),
                                                      self.show_preview()))
         self._extras.append(self.chk_preview)
-        g.addWidget(self.chk_preview, 13, 1)
-        g.addWidget(self.logo_preview, 14, 0, 1, 2)
-        g.addWidget(self.lbl_key, 15, 0)
-        g.addWidget(self.edt_key, 15, 1)
+        g.addWidget(self.chk_preview, 14, 1)
+        g.addWidget(self.logo_preview, 15, 0, 1, 2)
+        g.addWidget(self.lbl_key, 16, 0)
+        g.addWidget(self.edt_key, 16, 1)
         g.setColumnStretch(1, 1)
         b.addLayout(g)
         self.lbl_hint = QLabel("", objectName="small")
@@ -393,7 +402,7 @@ class LiveController(QObject):
         if self.dash is not None and self.dash.isVisible():
             self.dash._refresh()
         self.cmb_vis.setEnabled(signed)                       # can also be changed while live
-        for c in (self.cmb_gpu, self.cmb_kbps, self.cmb_rc, self.cmb_out, self.cmb_ofps, self.cmb_akbps, self.cmb_logo, self.btn_logo,
+        for c in (self.cmb_codec, self.cmb_gpu, self.cmb_kbps, self.cmb_rc, self.cmb_out, self.cmb_ofps, self.cmb_akbps, self.cmb_logo, self.btn_logo,
                   self.cmb_lsize, self.cmb_lop):
             c.setEnabled(not live)                            # the logo is fixed for the whole stream
         logo = str(self.s.value("live_logo_path", "") or "")
@@ -430,14 +439,15 @@ class LiveController(QObject):
             out += (f"\n⚠ {ofps:g} fps from a {cap_fps:g} fps capture drops frames unevenly, so motion looks "
                     f"jerky. Use {even} fps for smooth motion.")
         if oh <= 1080 and int(self.cmb_kbps.currentData()) > BEST_KBPS:
-            out += ("\n⚠ YouTube advises about 12 Mbps for H.265 at 1080p60. More can make viewers wait for the "
+            out += ("\n⚠ YouTube advises about 12 Mbps at 1080p60. More can make viewers wait for the "
                     "video to load.")
         if self.cmb_rc.currentData() == "vbr":
             out += (f"\nVariable bitrate: peaks up to {self.cmb_kbps.currentData() * 1.5 / 1000:g} Mbps. For live streams "
                     "constant is steadier.")
         if cached and cached[2] < ofps * 1.35:
-            out += (f"\n⚠ This GPU only just keeps up ({cached[2]:.0f} fps possible, {ofps:g} needed). Frames may be "
-                    "skipped when it is busy. The dedicated card is safer.")
+            out += (f"\n⚠ This encoder only just keeps up ({cached[2]:.0f} fps possible, {ofps:g} needed). Frames may be "
+                    "skipped when it is busy. " + ("H.265, or a lower frame rate or resolution, is safer."
+                                                   if self.cmb_codec.currentData() == "h264" else "The dedicated card is safer."))
         if cached and not live:
             self.lbl_enc.setText(f"{out}\nEncoder: {ENCODER_LABEL.get(cached[0], cached[0])} · {cached[1]} "
                                  f"({cached[2]:.0f} fps possible)"
@@ -735,7 +745,8 @@ class LiveController(QObject):
     def _enc_key(self):
         w, h, fps = self._out_mode()
         cards = ",".join(self.cmb_gpu.itemData(i) for i in range(1, self.cmb_gpu.count()))
-        return f"{self.cmb_gpu.currentData() or 'auto'}|{cards}|{w}x{h}|{fps:g}"
+        codec = self.cmb_codec.currentData()
+        return f"{self.cmb_gpu.currentData() or 'auto'}|{cards}|{w}x{h}|{fps:g}" + (f"|{codec}" if codec else "")
 
     def _gpu_name(self, gid):
         return next((self.cmb_gpu.itemText(i) for i in range(1, self.cmb_gpu.count())
@@ -756,19 +767,21 @@ class LiveController(QObject):
 
     def _pick(self):
         w, h, fps = self._out_mode()
-        want = self.cmb_gpu.currentData()
+        want, codec = self.cmb_gpu.currentData(), self.cmb_codec.currentData()
+        kind = {"hevc": " in H.265", "h264": " in H.264"}.get(codec, "")
+        other = {"hevc": "Choose H.264 or Automatic, or", "h264": "Choose H.265 or Automatic, or"}.get(codec, "Choose")
         cards = [c for c in list_gpus() if not want or c["id"] == want]
         if want and not cards:
             raise YouTubeError("The chosen encoding GPU was not found. Choose another one, or Automatic.")
-        e = pick_encoder(find_ffmpeg(), w, h, fps, gpus=cards, software=not want,
+        e = pick_encoder(find_ffmpeg(), w, h, fps, gpus=cards, software=not want, codec=codec,
                          headroom=1.0 if want else 1.35,       # the user's own choice may run close to its limit
                          progress=lambda t: self._back.emit(self._note, f"Testing {t}…"))
         if e is None and want:
-            raise YouTubeError(f"{cards[0]['name']} cannot keep up with {w}x{h} at {fps:g} fps. Choose another "
+            raise YouTubeError(f"{cards[0]['name']} cannot keep up with {w}x{h} at {fps:g} fps{kind}. {other} another "
                                "encoding GPU, or a lower stream resolution or frame rate.")
         if e is None:
-            raise YouTubeError(f"No video encoder on this PC keeps up with {w}x{h} at {fps:g} fps. "
-                               "Choose a lower stream resolution or frame rate.")
+            raise YouTubeError(f"No video encoder on this PC keeps up with {w}x{h} at {fps:g} fps{kind}. "
+                               f"{other} a lower stream resolution or frame rate.")
         return e
 
     def _test_encoder(self, force=False):

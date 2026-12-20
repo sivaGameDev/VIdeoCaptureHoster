@@ -1143,7 +1143,7 @@ class MainWindow(QMainWindow):
         self._toast(f"Screenshot saved: {path}" if f.toImage().save(path) else "Could not save screenshot.")
 
     def toggle_record(self):
-        """Record through the stream encoder (H.265, the Go live panel's settings). While live the file is
+        """Record through the stream encoder (the Go live panel's settings). While live the file is
         a copy of the stream's own encode, so recording adds no second encode."""
         path = os.path.join(self._out_dir(), time.strftime("CaptureStream_%Y%m%d_%H%M%S.mp4"))
         self.live.toggle_record(path)
