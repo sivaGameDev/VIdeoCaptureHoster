@@ -35,6 +35,13 @@ Do all of this signed in to the Google account that should own CaptureStream.
    as `oauth_client.json` in the repository root. Do not commit it, paste it anywhere public, or share
    the client secret.
 
+### Releases built on GitHub
+
+A tag like `v2.2.0` builds the release on GitHub, where `oauth_client.json` does not exist. Add it as a secret
+once: repository **Settings → Secrets and variables → Actions → New repository secret**, name
+`OAUTH_CLIENT_JSON`, value: the whole content of `oauth_client.json`. The workflow writes it into the build
+and refuses to make a release without it, so a release never ships without the sign-in.
+
 ## 2. Publish the home page (GitHub Pages)
 
 1. Commit and push the `docs/` folder (`index.html`, `privacy.html`, `style.css`, `icon.png`).

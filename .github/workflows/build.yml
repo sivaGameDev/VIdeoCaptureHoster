@@ -24,6 +24,15 @@ jobs:
         run: |
           $v = python -c "from version import VERSION; print(VERSION)"
           if ("v$v" -ne $env:GITHUB_REF_NAME) { throw "The tag is $env:GITHUB_REF_NAME but version.py says $v" }
+      - name: Google sign-in client for release builds
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          OAUTH_CLIENT_JSON: ${{ secrets.OAUTH_CLIENT_JSON }}
+        run: |
+          if (-not $env:OAUTH_CLIENT_JSON) { throw "A release needs the repository secret OAUTH_CLIENT_JSON (docs/google-verification.md)" }
+          [IO.File]::WriteAllText("oauth_client.json", $env:OAUTH_CLIENT_JSON)
+          python -c "import youtube_api; assert youtube_api.builtin_client()[0], 'OAUTH_CLIENT_JSON is not a Desktop app client file'"
       - run: ./packaging/build.ps1 -Python python
         shell: pwsh
       - uses: actions/upload-artifact@v6

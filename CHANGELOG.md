@@ -1,5 +1,13 @@
 # Changes
 
+## 2.2.0
+
+- Sign in with Google: connect your YouTube channel from the Go Live panel with no setup, then set the title,
+  visibility, description, category, thumbnail and schedule in the app before going live. Only permission to manage
+  your live broadcasts is asked for; see the privacy policy on the CaptureStream website.
+- If you had loaded your own Google Cloud project in an earlier version, sign in once more: release builds now use
+  CaptureStream's own sign-in only.
+
 ## 2.1.0
 
 - Display capture: a screen of this PC as the source, when there is no capture card or by choice. Needs FFmpeg 6 or newer.
