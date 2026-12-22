@@ -155,31 +155,53 @@ def pick_encoder(ffmpeg, width, height, fps, headroom=1.35, progress=None, gpus=
     return close
 
 
-def output_mode(width, height, fps, out_height=0, out_fps=0):
-    """(width, height, fps) the stream is sent at. 0 = same as the capture. The frame rate is never
-    raised above the capture's (that would only send the same pictures twice)."""
-    if out_height and int(out_height) != int(height):
-        width = int(round(width * out_height / height / 2)) * 2
-        height = int(out_height)
+SHAPES = ("wide", "square", "vertical")      # 16:9 as captured, 1:1, 9:16
+
+
+def crop_box(width, height, shape="wide"):
+    """(w, h, x, y) of the part of the capture that is sent: all of it, or the middle square or 9:16 strip."""
+    if shape == "square":
+        cw = min(width, height)
+    elif shape == "vertical":
+        cw = min(width, max(2, int(round(height * 9 / 16 / 2)) * 2))
+    else:
+        return int(width), int(height), 0, 0
+    cw -= cw % 2
+    return cw, int(height), (int(width) - cw) // 2 // 2 * 2, 0
+
+
+def output_mode(width, height, fps, out_height=0, out_fps=0, shape="wide"):
+    """(width, height, fps) the stream is sent at. 0 = same as the capture. out_height is the short side
+    (1080 = 1920x1080 wide, 1080x1080 square, 1080x1920 vertical). The frame rate is never raised above the
+    capture's (that would only send the same pictures twice)."""
+    width, height = crop_box(width, height, shape)[:2]
+    short = min(width, height)
+    if out_height and int(out_height) != short:
+        f = int(out_height) / short
+        width, height = int(round(width * f / 2)) * 2, int(round(height * f / 2)) * 2
+        if shape == "vertical":                      # exactly 9:16 (the strip itself is rounded to even pixels)
+            width, height = int(out_height), int(round(int(out_height) * 16 / 9 / 2)) * 2
     if out_fps and float(out_fps) < fps - 0.5:
         fps = float(out_fps)
     return int(width), int(height), float(fps)
 
 
-def logo_filter(logo, h, pre, post):
+def logo_filter(logo, h, pre, post, box=None):
     """filter_complex that lays the logo (input 2) over the video (input 0), whose frames come with two more
     rows below the picture (marked()): those say for each frame whether the logo is shown. logo: path, pos,
     size (% of the height), opacity (%), ratio (width / height of the image).
 
     The picture is converted before it is split, so that is done once; the rest works on the logo's small area.
-    settb: the image must not bring its own frame rate, or pictures are lost and doubled."""
+    settb: the image must not bring its own frame rate, or pictures are lost and doubled.
+    box: crop_box() of the part that is sent (the logo is placed in that part)."""
     lh = max(16, int(h * logo["size"] / 100 / 2) * 2)
     m = max(2, int(h * 0.03))
     x = str(m) if logo["pos"] in ("tl", "bl") else f"W-w-{m}"
     y = str(m) if logo["pos"] in ("tl", "tr") else f"H-h-{m}"
     alpha = max(0.05, min(1.0, logo["opacity"] / 100))
     lw = max(2, int(logo["ratio"] * lh / 2 + 0.5) * 2)
-    return (f"[0:v]{pre}format=yuv420p,split[a][b];[a]crop=iw:{h}:0:0[bg];"
+    cut = f"{box[0]}:{box[1]}:{box[2]}:{box[3]}" if box else f"iw:{h}:0:0"
+    return (f"[0:v]{pre}format=yuv420p,split[a][b];[a]crop={cut}[bg];"
             f"[b]crop=16:2:8:{h},extractplanes=y,lut=c0='if(gt(val,128),255,0)',scale={lw}:{lh}:flags=neighbor[on];"
             f"[2:v]settb=AVTB,scale={lw}:{lh}:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuva420p,"
             f"colorchannelmixer=aa={alpha:.2f},split[lc][la];[la]alphaextract[al];[on][al]blend=all_mode=multiply[m];"
@@ -831,7 +853,9 @@ class StreamCore:
         pix, w, h = self._fmt
         cmd = [c["ffmpeg"], "-hide_banner", "-loglevel", "warning", "-nostats", "-progress", "pipe:1",
                "-stats_period", "1"] + gpu_args(c["encoder"], c.get("gpu"))
-        ow, oh, ofps = output_mode(w, h, c["fps"], c["out_height"], c["out_fps"])
+        shape = c.get("shape", "wide")
+        box = crop_box(w, h, shape)
+        ow, oh, ofps = output_mode(w, h, c["fps"], c["out_height"], c["out_fps"], shape)
         if c["logo"] and (ow, oh) == (w, h):
             cmd += ["-filter_complex_threads", "1"]          # for so little work more threads only cost time
         if pix != "rgba":                    # say what the colours are, or FFmpeg converts them needlessly
@@ -844,13 +868,16 @@ class StreamCore:
         cmd += ["-f", fmt[0], "-ar", str(fmt[1]), "-ac", str(fmt[2]), "-thread_queue_size", "1024", "-i", addr]
         threading.Thread(target=self._audio_sender, args=(self._listener, fmt[1], block), daemon=True).start()
         vf = [f"fps={fps_text(ofps)}"] if ofps != c["fps"] else []
-        size = f"scale={ow}:{oh}:flags=lanczos" if (ow, oh) != (w, h) else ""
+        size = f"scale={ow}:{oh}:flags=lanczos" if (ow, oh) != box[:2] else ""
         if c["logo"]:
             cmd += ["-i", c["logo"]["path"], "-filter_complex",
-                    logo_filter(c["logo"], h, "".join(f + "," for f in vf), "," + size if size else ""),
+                    logo_filter(c["logo"], h, "".join(f + "," for f in vf), "," + size if size else "",
+                                box if box[:2] != (w, h) else None),
                     "-map", "[vout]", "-map", "1:a:0"]
         else:
             cmd += ["-map", "0:v:0", "-map", "1:a:0"]
+            if box[:2] != (w, h):
+                vf.append("crop={}:{}:{}:{}".format(*box))
             if size:
                 vf.append(size)
             if vf:

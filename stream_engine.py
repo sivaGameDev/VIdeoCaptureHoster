@@ -21,7 +21,7 @@ from PySide6.QtGui import QImage, QImageReader
 from PySide6.QtMultimedia import QAudioFormat, QAudioSource, QVideoFrame, QVideoFrameFormat
 
 from stream_core import (ENCODER_LABEL, NO_WINDOW, encoder_args, find_ffmpeg, fps_text, mask,  # noqa: F401
-                         output_mode, pick_encoder)
+                         output_mode, pick_encoder, SHAPES)
 
 PF = QVideoFrameFormat.PixelFormat
 YOUTUBE_INGEST = "rtmps://a.rtmps.youtube.com/live2"
@@ -240,11 +240,12 @@ class StreamEngine(QObject):
 
     # ------------------------------------------------ control
     def start(self, url, encoder, preset, kbps, fps, audio_device=None, ffmpeg=None, audio_kbps=160,
-              out_height=0, out_fps=0, logo=None, rc="cbr", gpu=None):
+              out_height=0, out_fps=0, logo=None, rc="cbr", gpu=None, shape="wide"):
         """Begin a stream to url (rtmp/rtmps address including the key). FFmpeg starts with the first frame.
         url '' encodes without uploading (recording only; see record_start).
 
         fps is the capture rate. out_height / out_fps (0 = same as the capture) are what is sent.
+        shape: "wide" sends the whole picture, "square" (1:1) or "vertical" (9:16) its middle.
         rc: "cbr" constant or "vbr" variable bitrate (stream_core.encoder_args).
         gpu: which graphics card encodes (index in gpus.list_gpus()); None leaves it to FFmpeg.
         logo: dict(path, pos tl/tr/bl/br, size % of picture height, opacity %) drawn over the picture."""
@@ -257,7 +258,7 @@ class StreamEngine(QObject):
         self._cfg = dict(url=url, encoder=encoder, preset=preset, kbps=int(kbps), fps=float(fps),
                          audio_device=audio_device, ffmpeg=ffmpeg, audio_kbps=int(audio_kbps),
                          out_height=int(out_height or 0), out_fps=float(out_fps or 0),
-                         logo=with_ratio(logo), rc=rc, gpu=gpu)
+                         logo=with_ratio(logo), rc=rc, gpu=gpu, shape=shape if shape in SHAPES else "wide")
         self.streaming = bool(url)
         self._fmt = self._stamp0 = None
         self._scene_on = self._mute = False

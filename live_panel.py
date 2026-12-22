@@ -43,6 +43,7 @@ BEST_KBPS = 12000                              # what YouTube advises at 1080p60
 CODECS = (("", "Automatic · H.265 if it keeps up"), ("hevc", "H.265 (HEVC)"),
           ("h264", "H.264 (AVC) · plays everywhere"))
 AUDIO_BITRATES = (96, 128, 160, 192, 256, 320)
+SHAPE_CHOICES = (("wide", "Landscape 16:9"), ("square", "Square 1:1"), ("vertical", "Vertical 9:16"))
 OUT_HEIGHTS = (1440, 1080, 720, 480)          # 0 = same as the capture
 OUT_FPS = (60, 50, 48, 30, 24)                # 0 = same as the capture
 LOGO_POS = (("off", "Off"), ("tl", "Top left"), ("tr", "Top right"), ("bl", "Bottom left"), ("br", "Bottom right"))
@@ -254,13 +255,20 @@ class LiveController(QObject):
         self.cmb_rc.setToolTip("Constant: the same amount of data every second. Steadiest for live streams, and what "
                                "YouTube advises.\nVariable: less data for quiet pictures, up to 1.5x the video bitrate "
                                "for busy ones. Good for recordings; the upload must have room for the peaks.")
+        self.cmb_shape = QComboBox()
+        for key, text in SHAPE_CHOICES:
+            self.cmb_shape.addItem(text, key)
+        self.cmb_shape.setCurrentIndex(max(0, self.cmb_shape.findData(str(self.s.value("live_shape", "wide")))))
+        self.cmb_shape.setToolTip("Landscape sends the whole picture. Square and Vertical send only its middle "
+                                  "(the sides are cut off), for viewers watching on phones.\nThe recording made "
+                                  "while live has the same shape.")
         self.cmb_out = QComboBox()
         self.cmb_out.addItem("Same as capture", 0)
         for h in OUT_HEIGHTS:
             self.cmb_out.addItem(f"{h}p", h)
         self.cmb_out.setCurrentIndex(max(0, self.cmb_out.findData(int(self.s.value("live_out_h", 0)))))
-        self.cmb_out.setToolTip("Picture size sent to YouTube. Smaller needs less bitrate and less GPU; "
-                                "larger than the capture adds no detail.")
+        self.cmb_out.setToolTip("Picture size sent to YouTube, by its short side (1080p vertical is 1080x1920). "
+                                "Smaller needs less bitrate and less GPU; larger than the capture adds no detail.")
         self.cmb_ofps = QComboBox()
         self.cmb_ofps.addItem("Same as capture", 0)
         for f in OUT_FPS:
@@ -273,7 +281,7 @@ class LiveController(QObject):
             self.cmb_akbps.addItem(f"{k} kbps", k)
         self.cmb_akbps.setCurrentIndex(max(0, self.cmb_akbps.findData(int(self.s.value("live_akbps", 160)))))
         self.cmb_akbps.setToolTip("Sound quality (AAC, stereo, 48 kHz).")
-        for c, name in ((self.cmb_out, "live_out_h"), (self.cmb_ofps, "live_out_fps"),
+        for c, name in ((self.cmb_shape, "live_shape"), (self.cmb_out, "live_out_h"), (self.cmb_ofps, "live_out_fps"),
                         (self.cmb_akbps, "live_akbps"), (self.cmb_kbps, "live_kbps"), (self.cmb_rc, "live_rc"),
                         (self.cmb_gpu, "live_gpu"), (self.cmb_codec, "live_codec")):
             c.currentIndexChanged.connect(lambda _i, c=c, name=name: (self.s.setValue(name, c.currentData()),
@@ -316,7 +324,7 @@ class LiveController(QObject):
         self.edt_key.editingFinished.connect(lambda: secret_store.save(self.s, "live_key", self.edt_key.text().strip()))
         self.lbl_key = QLabel("Key", objectName="muted")
         for r, (name, w) in enumerate((("Title", self.edt_title), ("Visibility", self.cmb_vis),
-                                       ("Resolution", self.cmb_out), ("Frame rate", self.cmb_ofps),
+                                       ("Shape", self.cmb_shape), ("Resolution", self.cmb_out), ("Frame rate", self.cmb_ofps),
                                        ("Video format", self.cmb_codec), ("Video bitrate", self.cmb_kbps), ("Bitrate mode", self.cmb_rc),
                                        ("Audio bitrate", self.cmb_akbps), ("Encoding GPU", self.cmb_gpu))):
             g.addWidget(QLabel(name, objectName="muted"), r, 0)
@@ -422,7 +430,7 @@ class LiveController(QObject):
         if self.dash is not None and self.dash.isVisible():
             self.dash._refresh()
         self.cmb_vis.setEnabled(signed)                       # can also be changed while live
-        for c in (self.cmb_codec, self.cmb_gpu, self.cmb_kbps, self.cmb_rc, self.cmb_out, self.cmb_ofps, self.cmb_akbps, self.cmb_logo, self.btn_logo,
+        for c in (self.cmb_codec, self.cmb_gpu, self.cmb_kbps, self.cmb_rc, self.cmb_shape, self.cmb_out, self.cmb_ofps, self.cmb_akbps, self.cmb_logo, self.btn_logo,
                   self.cmb_lsize, self.cmb_lop):
             c.setEnabled(not live)                            # the logo is fixed for the whole stream
         logo = str(self.s.value("live_logo_path", "") or "")
@@ -493,7 +501,7 @@ class LiveController(QObject):
         return dict(encoder=enc[0], preset=enc[1], kbps=int(self.cmb_kbps.currentData()), rc=self.cmb_rc.currentData(), fps=fps,
                     audio_device=self.win.cmb_ain.currentData(), audio_kbps=int(self.cmb_akbps.currentData()),
                     out_height=self.cmb_out.currentData() or 0, out_fps=self.cmb_ofps.currentData() or 0,
-                    logo=self._logo_cfg(),
+                    shape=self.cmb_shape.currentData() or "wide", logo=self._logo_cfg(),
                     gpu=next((c["index"] for c in list_gpus() if c["id"] == enc[3]), None) if enc[3] else None)
 
     def toggle_record(self, path):
@@ -764,7 +772,8 @@ class LiveController(QObject):
     def _out_mode(self):
         """(width, height, fps) the stream will be sent at with the current choices."""
         w, h, fps = self._capture_mode()
-        return output_mode(w, h, fps, self.cmb_out.currentData() or 0, self.cmb_ofps.currentData() or 0)
+        return output_mode(w, h, fps, self.cmb_out.currentData() or 0, self.cmb_ofps.currentData() or 0,
+                           self.cmb_shape.currentData() or "wide")
 
     def _enc_key(self):
         w, h, fps = self._out_mode()

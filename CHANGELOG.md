@@ -1,5 +1,12 @@
 # Changes
 
+## 2.2.2
+
+- Stream shape: Landscape 16:9 as before, or Square 1:1 and Vertical 9:16 for viewers on phones. Square and
+  Vertical send the middle of the picture (the sides are cut off). Resolution then sets the short side, so 1080p
+  vertical is 1080x1920. A logo stays in its corner of the picture that is sent, and a recording made while live
+  has the same shape.
+
 ## 2.2.1
 
 - Test encoder shows its result in a box of its own in the Encoder panel, instead of in the Go Live message line.

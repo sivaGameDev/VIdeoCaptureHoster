@@ -23,7 +23,7 @@ import secret_store
 import stream_core
 import youtube_api
 from display_capture import DisplayDevice
-from stream_core import PLANES, fps_text, logo_filter, marked, mask
+from stream_core import PLANES, crop_box, fps_text, logo_filter, marked, mask, output_mode
 
 app = QApplication.instance() or QApplication([])
 
@@ -86,6 +86,18 @@ class Stream(unittest.TestCase):
             self.assertEqual((len(on), len(off)), (taller, taller), pix)
             self.assertNotEqual(on, off, pix)
         self.assertIn("overlay", logo_filter(dict(path="x", pos="tr", size=10, opacity=80, ratio=2.0), 1080, "", ""))
+
+    def test_stream_shapes(self):
+        self.assertEqual(output_mode(1920, 1080, 60), (1920, 1080, 60.0))
+        self.assertEqual(output_mode(1920, 1080, 60, 720), (1280, 720, 60.0))
+        self.assertEqual(crop_box(1920, 1080, "square"), (1080, 1080, 420, 0))
+        self.assertEqual(output_mode(1920, 1080, 60, 0, 0, "square"), (1080, 1080, 60.0))
+        self.assertEqual(output_mode(1920, 1080, 60, 720, 30, "square"), (720, 720, 30.0))
+        self.assertEqual(crop_box(1920, 1080, "vertical"), (608, 1080, 656, 0))
+        self.assertEqual(output_mode(1920, 1080, 60, 1080, 0, "vertical"), (1080, 1920, 60.0))
+        self.assertEqual(output_mode(2560, 1440, 60, 720, 0, "vertical")[0], 720)
+        self.assertIn("crop=1080:1080:420:0", logo_filter(dict(path="x", pos="tr", size=10, opacity=80, ratio=2.0),
+                                                          1080, "", "", crop_box(1920, 1080, "square")))
 
     def test_secrets_are_encrypted(self):
         hidden = secret_store.protect("test-value")
