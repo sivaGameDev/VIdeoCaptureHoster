@@ -1,5 +1,10 @@
 # Changes
 
+## 2.2.1
+
+- Test encoder shows its result in a box of its own in the Encoder panel, instead of in the Go Live message line.
+- New logo and start-up picture without other companies' marks.
+
 ## 2.2.0
 
 - Sign in with Google: connect your YouTube channel from the Go Live panel with no setup, then set the title,
