@@ -83,6 +83,9 @@ powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 This runs the tests, builds the one-file exe, lets that exe check itself, and writes the zip and its checksum to
 `release\`. The version comes from `version.py`. See [CONTRIBUTING.md](CONTRIBUTING.md) for publishing a release.
 
+Put CaptureStream's `oauth_client.json` in the repository root first to build in the Google sign-in
+(never commit it; see [docs/google-verification.md](docs/google-verification.md)).
+
 ## Troubleshooting: window never appears / app freezes on start
 On some AMD Radeon driver installs, the driver's hotkey hook (`amdihk64.dll`) keeps a list of every
 3D app launched under `HKCU\Software\AMD\HKIDs`. When that list gets large (hundreds of entries),
@@ -183,19 +186,17 @@ Two ways to connect:
    A private or unlisted stream does not appear on the channel. Visibility can be changed while live, and
    going public always asks first. The broadcast starts when the stream arrives and ends when it stops.
 
-One-time setup for the account sign-in (Google requires every app to use its own project):
+**Sign in with Google** works straight away in the release build: your browser opens Google's page, you
+approve, and the app never sees your password. CaptureStream asks only for permission to manage your live
+broadcasts; see the [privacy policy](https://sivagamedev.github.io/VIdeoCaptureHoster/privacy.html).
 
-1. At <https://console.cloud.google.com> create a project, then **APIs & Services → Library** and enable
-   **YouTube Data API v3**.
-2. **OAuth consent screen:** user type External, and add your own Google account under **Test users**.
-3. **Credentials → Create credentials → OAuth client ID → Desktop app**, then download the JSON file.
-4. In the app press **Set up Google sign-in…**, choose that file, then **Sign in** (your browser opens;
-   the app never sees your password).
+Running from source has no built-in sign-in; there, **Set up Google sign-in…** takes a client from your own
+Google Cloud project (YouTube Data API v3 enabled, a **Desktop app** OAuth client, and the project published so
+the sign-in is not ended after 7 days).
 
-While the Google project is in "Testing" mode, Google ends the sign-in after 7 days and you sign in again.
 Live streaming must be enabled on the channel (youtube.com/features; the first activation takes about a day).
 
-The stream key, the Google client and the sign-in token are stored encrypted for this Windows user
+The stream key, your own Google client (if any) and the sign-in token are stored encrypted for this Windows user
 (Windows DPAPI) and are never written to logs or shown on screen. **Sign out** revokes the app's access.
 
 ### Encoding GPU

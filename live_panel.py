@@ -32,7 +32,7 @@ from stream_core import NO_WINDOW, band
 from gpus import label, list_gpus
 from stream_engine import (ENCODER_LABEL, YOUTUBE_INGEST, StreamEngine, find_ffmpeg, output_mode, pick_encoder,
                            stills_bytes)
-from youtube_api import YouTube, YouTubeError, read_client_file
+from youtube_api import YouTube, YouTubeError, builtin_client, read_client_file
 
 VISIBILITY = (("private", "PRIVATE · only you"), ("unlisted", "UNLISTED · anyone with the link"),
               ("public", "PUBLIC · on your channel"))
@@ -174,7 +174,15 @@ class LiveController(QObject):
             cid, sec = saved.get("id", ""), saved.get("secret", "")
         except ValueError:
             pass
-        self.yt = YouTube(cid, sec, secret_store.load(self.s, "yt_refresh"),
+        refresh = secret_store.load(self.s, "yt_refresh")
+        bid, bsec = builtin_client()
+        if bid:                              # a release build signs in through CaptureStream's own Google client
+            if cid and cid != bid:           # an older version used the user's own project: its sign-in ends here
+                secret_store.save(self.s, "yt_client", "")
+                secret_store.save(self.s, "yt_refresh", "")
+                refresh = ""
+            cid, sec = bid, bsec
+        self.yt = YouTube(cid, sec, refresh,
                           on_refresh_token=lambda t: self._back.emit(self._store_token, t))
         self._build(panel)
         self.engine.stateChanged.connect(self._on_state)
@@ -197,12 +205,12 @@ class LiveController(QObject):
         acc = QHBoxLayout()
         self.lbl_account = QLabel("", objectName="muted")
         self.lbl_account.setWordWrap(True)
-        self.btn_sign = QPushButton("Sign in")
+        self.btn_sign = QPushButton("Sign in with Google")
         self.btn_sign.clicked.connect(self._sign_clicked)
         acc.addWidget(self.lbl_account, 1)
         acc.addWidget(self.btn_sign)
         b.addLayout(acc)
-        self.btn_setup = QPushButton("Set up Google sign-in…")
+        self.btn_setup = QPushButton("Set up Google sign-in…")    # only in builds without CaptureStream's client
         self.btn_setup.setToolTip("Load the OAuth client file from your own Google Cloud project (see README). "
                                   "Needed once, before the first sign-in.")
         self.btn_setup.clicked.connect(self._load_client)
@@ -394,7 +402,7 @@ class LiveController(QObject):
         signed = self.yt.signed_in
         self.btn_setup.setVisible(not self.yt.ready and not live)
         self.btn_sign.setVisible(self.yt.ready)
-        self.btn_sign.setText("Cancel" if self._signing else ("Sign out" if signed else "Sign in"))
+        self.btn_sign.setText("Cancel" if self._signing else ("Sign out" if signed else "Sign in with Google"))
         self.btn_sign.setEnabled(not live)
         self.lbl_account.setText(f"YouTube: {self._channel or 'signed in'}" if signed else
                                  ("Waiting for the sign-in in your browser…" if self._signing else
@@ -826,7 +834,7 @@ class LiveController(QObject):
             return
         secret_store.save(self.s, "yt_client", json.dumps({"id": cid, "secret": sec}))
         self.yt.client_id, self.yt.client_secret = cid, sec
-        self._note("Google sign-in is set up. Press Sign in.")
+        self._note("Google sign-in is set up. Press Sign in with Google.")
         self._refresh()
 
     def _sign_clicked(self):

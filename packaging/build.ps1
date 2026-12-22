@@ -10,6 +10,8 @@ function Assert-Ok($what) { if ($LASTEXITCODE -ne 0) { throw "$what failed (exit
 $version = & $Python -c "from version import VERSION; print(VERSION)"
 Assert-Ok "Reading the version"
 Write-Host "CaptureStream $version"
+if (Test-Path "oauth_client.json") { Write-Host "Google sign-in: built in" }
+else { Write-Warning "No oauth_client.json: this build asks users for their own Google project (docs\google-verification.md)" }
 & $Python -m unittest discover -s tests
 Assert-Ok "The tests"
 

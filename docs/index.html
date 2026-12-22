@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CaptureStream: capture card viewer and YouTube live streaming for Windows</title>
+<meta name="description" content="CaptureStream is a free, open-source Windows app that shows a USB capture card at full frame rate and streams it live to YouTube.">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<header>
+  <img src="icon.png" alt="CaptureStream icon">
+  <div>
+    <h1>CaptureStream</h1>
+    <div class="muted">Free, open-source capture and live streaming for Windows</div>
+  </div>
+</header>
+
+<p>CaptureStream shows the picture from a USB capture card (for example a games console plugged into the card)
+on your screen at its full frame rate, measures every frame so you can see that nothing is dropped,
+and can stream the same picture live to YouTube. It is built for ordinary PCs: it asks the card for its best
+uncompressed format, keeps drawing and streaming apart so one cannot hold the other up, and encodes on your
+graphics card when it can.</p>
+
+<a class="btn" href="https://github.com/sivaGameDev/VIdeoCaptureHoster/releases">Download for Windows</a>
+<a class="btn alt" href="https://github.com/sivaGameDev/VIdeoCaptureHoster">Source code (GPL-3.0)</a>
+
+<h2>What it does</h2>
+<ul>
+  <li><b>Capture:</b> shows a USB capture card or a display, with its sound, in a window or full screen.</li>
+  <li><b>Measure:</b> counts the frames that really arrive, frame times, 1% low and hitches.</li>
+  <li><b>Record:</b> saves what you stream to a file on your PC.</li>
+  <li><b>Go live on YouTube:</b> with a stream key, or by signing in with Google so the app creates the live
+      broadcast for you.</li>
+</ul>
+
+<h2>Why CaptureStream asks for access to your YouTube account</h2>
+<div class="card">
+<p>Signing in with Google is optional. You can always stream with a stream key instead. If you sign in,
+CaptureStream asks for one permission, <b>"Manage your YouTube account"</b>
+(<code>youtube.force-ssl</code>), and uses it only to run your own live streams:</p>
+<ul>
+  <li>show which channel you are signed in to;</li>
+  <li>create a live broadcast with the title, description, visibility (private, unlisted or public),
+      category, thumbnail and audience setting you choose in the app, and connect it to the stream;</li>
+  <li>change the visibility, title or description of that broadcast when you ask;</li>
+  <li>read its status and stream health while you are live;</li>
+  <li>end the broadcast, or delete a planned one you remove.</li>
+</ul>
+<p>CaptureStream does not read your videos, comments, subscribers or analytics, and it never posts or
+deletes anything you did not ask for in the app. Your data goes only between your PC and Google:
+CaptureStream has no servers and collects nothing. Details are in the
+<a href="privacy.html">privacy policy</a>.</p>
+</div>
+
+<footer>
+  <a href="privacy.html">Privacy policy</a> ·
+  <a href="https://github.com/sivaGameDev/VIdeoCaptureHoster/issues">Contact / report a problem</a><br>
+  CaptureStream is not affiliated with or endorsed by YouTube or Google. YouTube is a trademark of Google LLC.
+</footer>
+</main>
+</body>
+</html>

@@ -21,6 +21,7 @@ import render_screen
 import scenes
 import secret_store
 import stream_core
+import youtube_api
 from display_capture import DisplayDevice
 from stream_core import PLANES, fps_text, logo_filter, marked, mask
 
@@ -176,6 +177,30 @@ class Ending(unittest.TestCase):
 
     def test_gives_up_when_nothing_moves(self):
         self.assertFalse(stream_core.StreamCore(lambda *a: None)._drained(lambda: False, quiet=0.1))
+
+
+class SignIn(unittest.TestCase):
+    def tearDown(self):
+        youtube_api.builtin_client.cache_clear()
+
+    def _bundle(self, text):
+        folder = tempfile.mkdtemp()
+        with open(os.path.join(folder, youtube_api.BUILT_IN_FILE), "w", encoding="utf-8") as f:
+            f.write(text)
+        youtube_api.builtin_client.cache_clear()
+        return mock.patch.object(sys, "_MEIPASS", folder, create=True)
+
+    def test_built_in_client_is_used(self):
+        with self._bundle('{"installed": {"client_id": "id-1", "client_secret": "s-1"}}'):
+            self.assertEqual(youtube_api.builtin_client(), ("id-1", "s-1"))
+
+    def test_damaged_built_in_client_means_none(self):
+        with self._bundle("not json"):
+            self.assertEqual(youtube_api.builtin_client(), ("", ""))
+
+    def test_client_file_is_never_committed(self):
+        got = subprocess.run(["git", "check-ignore", "-q", youtube_api.BUILT_IN_FILE], cwd=ROOT)
+        self.assertEqual(got.returncode, 0)
 
 
 class Project(unittest.TestCase):

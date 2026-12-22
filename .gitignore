@@ -20,6 +20,7 @@ ffmpeg/
 client_secret*.json
 credentials*.json
 token*.json
+oauth_client.json
 
 .vscode/
 .idea/

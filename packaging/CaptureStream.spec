@@ -22,7 +22,9 @@ info = VSVersionInfo(
 pictures = ("CaptureStream.png", "banner.jpg", "ui_chevron.png", "ui_tick.png")
 a = Analysis(
     [os.path.join(ROOT, "amd_ccs.py")], pathex=[ROOT],
-    datas=[(os.path.join(ROOT, "assets", n), "assets") for n in pictures],
+    datas=[(os.path.join(ROOT, "assets", n), "assets") for n in pictures]
+          # CaptureStream's own Google sign-in client: only on the maintainer's PC, never in git
+          + ([(os.path.join(ROOT, "oauth_client.json"), ".")] if os.path.isfile(os.path.join(ROOT, "oauth_client.json")) else []),
     hiddenimports=["ui_new"],
     excludes=["tkinter", "numpy", "PIL", "PySide6.QtWebEngineCore", "PySide6.QtQml", "PySide6.QtQuick",
               "PySide6.Qt3DCore", "PySide6.QtPdf", "PySide6.QtCharts"])

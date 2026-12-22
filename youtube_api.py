@@ -6,13 +6,17 @@ Uses only YouTube's official Live Streaming API over HTTPS. Sign-in happens in t
 (OAuth 2.0 for desktop apps with PKCE): this app never sees the Google password, only a token that can
 be revoked at https://myaccount.google.com/permissions.
 
-The OAuth client (client id / secret) is the user's own, created in Google Cloud Console; see README.
+The OAuth client (client id / secret) is CaptureStream's own, bundled into the release build from
+oauth_client.json (never committed: see docs/google-verification.md). Only a build without that file (such as
+running from source) asks for a client from the user's own Google Cloud project.
 """
 import base64
+import functools
 import hashlib
 import json
 import os
 import secrets
+import sys
 import threading
 import time
 import urllib.error
@@ -45,6 +49,26 @@ class YouTubeError(Exception):
     pass
 
 
+BUILT_IN_FILE = "oauth_client.json"     # CaptureStream's own Desktop-app client, added by the release build
+
+
+@functools.lru_cache(maxsize=1)
+def builtin_client():
+    """(client_id, client_secret) of CaptureStream's own client, or ('', '') when this build has none.
+
+    Google treats the secret of a desktop client as public (it cannot be kept secret inside an app);
+    PKCE protects the sign-in. The file stays out of git only so forks do not use this project's quota.
+    """
+    for folder in (getattr(sys, "_MEIPASS", ""), os.path.dirname(os.path.abspath(__file__))):
+        path = os.path.join(folder, BUILT_IN_FILE) if folder else ""
+        if path and os.path.isfile(path):
+            try:
+                return read_client_file(path)
+            except (OSError, ValueError, YouTubeError):
+                return "", ""
+    return "", ""
+
+
 def read_client_file(path):
     """(client_id, client_secret) from the JSON file Google Cloud Console gives for a 'Desktop app' client."""
     with open(path, encoding="utf-8") as f:
@@ -67,10 +91,10 @@ def _friendly(code, body):
         return f"YouTube answered with error {code}."
     hints = {"liveStreamingNotEnabled": "Live streaming is not enabled on this channel yet. Enable it at "
                                         "youtube.com/features (the first activation takes about 24 hours).",
-             "quotaExceeded": "Today's YouTube API allowance for your Google project is used up; it resets at "
-                              "midnight Pacific time.",
+             "quotaExceeded": "Today's YouTube API allowance is used up; it resets at midnight Pacific time. "
+                              "You can still go live with a stream key.",
              "insufficientLivePermissions": "This channel is not allowed to live stream.",
-             "accessNotConfigured": "The YouTube Data API v3 is not enabled in your Google Cloud project.",
+             "accessNotConfigured": "The YouTube Data API v3 is not enabled in the Google Cloud project.",
              "forbidden": msg or "YouTube refused this (the channel may need phone verification for it).",
              "invalidScheduledStartTime": "The start time must be in the future.",
              "liveBroadcastNotFound": "That stream no longer exists on YouTube."}
@@ -144,7 +168,7 @@ class YouTube:
     def sign_in(self, open_url, timeout=240):
         """Open Google's sign-in page in the browser and wait for the answer. Blocks: call from a thread."""
         if not self.ready:
-            raise YouTubeError("Google sign-in is not set up yet: load your OAuth client file first.")
+            raise YouTubeError("This build has no Google sign-in: use your own Google project (see README).")
         self._cancel.clear()
         verifier = secrets.token_urlsafe(64)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
