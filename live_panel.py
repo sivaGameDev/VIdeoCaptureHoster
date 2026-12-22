@@ -32,6 +32,7 @@ from stream_core import NO_WINDOW, band
 from gpus import label, list_gpus
 from stream_engine import (ENCODER_LABEL, YOUTUBE_INGEST, StreamEngine, find_ffmpeg, output_mode, pick_encoder,
                            stills_bytes)
+from theme import CYAN, GREEN, RED
 from youtube_api import YouTube, YouTubeError, builtin_client, read_client_file
 
 VISIBILITY = (("private", "PRIVATE · only you"), ("unlisted", "UNLISTED · anyone with the link"),
@@ -370,6 +371,10 @@ class LiveController(QObject):
         enc.addWidget(self.lbl_enc, 1)
         enc.addWidget(self.btn_test)
         b.addLayout(enc)
+        self.lbl_test = QLabel("")               # the Test encoder result, in its own box beside the button
+        self.lbl_test.setWordWrap(True)
+        self.lbl_test.setVisible(False)
+        b.addWidget(self.lbl_test)
 
         self.btn_go = QPushButton("●  GO LIVE", objectName="primary")
         self.btn_go.clicked.connect(self.toggle)
@@ -446,6 +451,8 @@ class LiveController(QObject):
                                "Recording: stop it first. Go Live, then press Record, and the recording is a "
                                "copy of the stream's own encode." if rec_only else "")
         cached = self._cached_encoder()
+        if not self._busy and not self.lbl_test.isHidden() and getattr(self, "_tested_key", None) != self._enc_key():
+            self._test_result("")                # settings changed since the test: its result no longer applies
         ow, oh, ofps = self._out_mode()
         out = f"Sends {ow}x{oh} at {ofps:g} fps"
         if direct and (ow, oh, ofps) == self._capture_mode():
@@ -782,7 +789,9 @@ class LiveController(QObject):
     def _save_encoder(self, e):
         self.s.setValue("live_encoder", f"{self._enc_key()}||{e[0]}|{e[1]}|{e[2]:.1f}|{e[3]}")
 
-    def _pick(self):
+    def _pick(self, report=None):
+        """The best encoder that keeps up. report: where the 'Testing …' progress goes (default: the message line)."""
+        report = report or self._note
         w, h, fps = self._out_mode()
         want, codec = self.cmb_gpu.currentData(), self.cmb_codec.currentData()
         kind = {"hevc": " in H.265", "h264": " in H.264"}.get(codec, "")
@@ -792,7 +801,7 @@ class LiveController(QObject):
             raise YouTubeError("The chosen encoding GPU was not found. Choose another one, or Automatic.")
         e = pick_encoder(find_ffmpeg(), w, h, fps, gpus=cards, software=not want, codec=codec,
                          headroom=1.0 if want else 1.35,       # the user's own choice may run close to its limit
-                         progress=lambda t: self._back.emit(self._note, f"Testing {t}…"))
+                         progress=lambda t: self._back.emit(report, f"Testing {t}…"))
         if e is None and want:
             raise YouTubeError(f"{cards[0]['name']} cannot keep up with {w}x{h} at {fps:g} fps{kind}. {other} another "
                                "encoding GPU, or a lower stream resolution or frame rate.")
@@ -801,13 +810,26 @@ class LiveController(QObject):
                                f"{other} a lower stream resolution or frame rate.")
         return e
 
+    TEST_LOOK = {"busy": (CYAN, "⏳"), "ok": (GREEN, "✓"), "fail": (RED, "✕")}
+
+    def _test_result(self, text, kind="busy"):
+        """Show the Test encoder progress or result in its own box under the button."""
+        col, mark = self.TEST_LOOK[kind]
+        self.lbl_test.setStyleSheet(f"QLabel {{ color: {col}; background: rgba(255,255,255,0.04); border: 1px solid {col};"
+                                    " border-radius: 8px; padding: 8px 10px; font-size: 9pt; }")
+        self.lbl_test.setText(f"{mark}  {text}" if text else "")
+        self.lbl_test.setVisible(bool(text))
+
     def _test_encoder(self, force=False):
         if self._busy or self.engine.state != "off":
             return
+        self._tested_key = self._enc_key()
         if not find_ffmpeg():
-            self._note("FFmpeg was not found. Install FFmpeg or put ffmpeg.exe beside the app.")
+            self._test_result("FFmpeg was not found. Install FFmpeg or put ffmpeg.exe beside the app.", "fail")
             return
         self._busy = True
+        w, h, fps = self._out_mode()
+        self._test_result(f"Testing the encoders for {w}x{h} at {fps:g} fps…")
         self._refresh()
 
         def done(res):
@@ -815,11 +837,13 @@ class LiveController(QObject):
             ok, val = res
             if ok:
                 self._save_encoder(val)
-                self._note("")
+                gpu = f" on {self._gpu_name(val[3])}" if val[3] else ""
+                self._test_result(f"Test passed: {ENCODER_LABEL.get(val[0], val[0])} · {val[1]}{gpu}, "
+                                  f"{val[2]:.0f} fps possible ({fps:g} needed). Go live will use it.", "ok")
             else:
-                self._note(val)
+                self._test_result(f"Test failed: {val}", "fail")
             self._refresh()
-        self._bg(self._pick, done)
+        self._bg(lambda: self._pick(lambda t: self._test_result(t)), done)
 
     # ------------------------------------------------ Google account
     def _load_client(self):

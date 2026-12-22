@@ -327,6 +327,7 @@ class StreamingPage(Page):
         c = GlassPanel("Encoder", right_widget=L.btn_test)
         right.layout().addWidget(c)
         c.body.addWidget(L.lbl_enc)
+        c.body.addWidget(L.lbl_test)
         right.layout().addStretch(1)
 
         # ---- left: account, details, extras
