@@ -10,12 +10,15 @@ from PyInstaller.utils.win32.versioninfo import (FixedFileInfo, StringFileInfo, 
                                                  VarStruct, VSVersionInfo)
 
 nums = tuple(int(x) for x in VERSION.split(".")) + (0,)
-info = VSVersionInfo(
+
+
+def about(name, text):
+    return VSVersionInfo(
     ffi=FixedFileInfo(filevers=nums, prodvers=nums),
     kids=[StringFileInfo([StringTable("040904B0", [
-        StringStruct("FileDescription", "CaptureStream"), StringStruct("ProductName", "CaptureStream"),
+        StringStruct("FileDescription", text), StringStruct("ProductName", "CaptureStream"),
         StringStruct("FileVersion", VERSION), StringStruct("ProductVersion", VERSION),
-        StringStruct("OriginalFilename", "CaptureStream.exe"),
+        StringStruct("OriginalFilename", name),
         StringStruct("LegalCopyright", "CaptureStream contributors. GNU GPL version 3.")])]),
         VarFileInfo([VarStruct("Translation", [1033, 1200])])])
 
@@ -29,4 +32,11 @@ a = Analysis(
     excludes=["tkinter", "numpy", "PIL", "PySide6.QtWebEngineCore", "PySide6.QtQml", "PySide6.QtQuick",
               "PySide6.Qt3DCore", "PySide6.QtPdf", "PySide6.QtCharts"])
 exe = EXE(PYZ(a.pure), a.scripts, a.binaries, a.datas, name="CaptureStream", console=False, upx=False,
-          icon=os.path.join(ROOT, "assets", "CaptureStream.ico"), version=info)
+          icon=os.path.join(ROOT, "assets", "CaptureStream.ico"), version=about("CaptureStream.exe", "CaptureStream"))
+
+# the command line: a small program of its own, because CaptureStream.exe has no console
+c = Analysis([os.path.join(ROOT, "cli.py")], pathex=[ROOT],
+             excludes=["tkinter", "PySide6", "shiboken6", "numpy", "PIL", "ssl", "_ssl", "unittest", "pydoc"])
+cli = EXE(PYZ(c.pure), c.scripts, c.binaries, c.datas, name="capturestream-cli", console=True, upx=False,
+          icon=os.path.join(ROOT, "assets", "CaptureStream.ico"),
+          version=about("capturestream-cli.exe", "CaptureStream command line"))

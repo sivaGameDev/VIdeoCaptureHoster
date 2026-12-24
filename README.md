@@ -119,7 +119,7 @@ OpenGL 3.3, the Render Screen falls back to Qt's video widget with the panel as 
 
 ## Go live on YouTube (optional)
 
-The **Go live · YouTube** panel in the main window streams the captured feed straight to YouTube, so no
+The **Go live** panel in the main window streams the captured feed straight to YouTube, so no
 second program is needed. It needs **FFmpeg**: install it (`winget install Gyan.FFmpeg`) or put `ffmpeg.exe`
 beside the app.
 
@@ -133,6 +133,15 @@ beside the app.
   every 2 seconds, AAC audio.
 - **Video format:** Automatic (as above), or always H.265, or always H.264. H.265 usually looks better at the same bitrate; H.264 can
   be opened by every player and editor. Recordings use the same format. If the chosen format only just keeps up, the app says so.
+- **Shape:** landscape 16:9, or the middle of the picture as square 1:1 or vertical 9:16.
+- **Dual output:** Go Live starts two streams at once, the landscape one and a portrait one (9:16, the middle of the picture)
+  with the same title and "| Portrait" after it (the title box keeps room for that), its own size (720x1280 or 1080x1920), frame rate and bitrate. Each has its own page and chat on
+  YouTube, both have the same visibility, and they end together; if the portrait stream fails, the landscape one goes on.
+  Test encoder times both at once. The upload carries both: 12 + 6 Mbps needs about 27 Mbps. Recordings are of the landscape
+  stream. Without the Google sign-in it needs a second, different stream key.
+- **Scale** (portrait pictures): how much of the height the game fills, in the middle. 100% cuts off the most at the sides (a
+  third of the width is left); 75% shows 42% of the width, 65% about half, **Whole game** all of it. **Empty space** above and
+  below is the blurred game, or black. Waiting scenes are scaled the same way.
 - **Resolution:** same as the capture, or 1440p / 1080p / 720p / 480p. Larger than the capture adds no detail.
 - **Frame rate:** same as the capture, or 60 / 50 / 48 / 30 / 24. Never raised above the capture's rate;
   rates that do not divide it evenly (48 from 60) look less smooth.
@@ -167,12 +176,13 @@ beside the app.
   Changes to a scene that is on air are sent with "Show changes to viewers". A video plays with its own
   sound, or with the music if you choose some; either replaces the game's sound.
   Use only music and videos you have the rights to.
-- **Dashboard…** (needs the YouTube sign-in): description, category, audience ("made for kids"), delay
-  (normal / low / ultra-low), rewind (DVR) and a thumbnail (JPG or PNG up to 2 MB) for the next Go Live;
-  **Apply to live stream** sends title, description, category, audience and thumbnail to the stream that
-  is live. **Scheduled streams**: create an upcoming stream for a date and time, pick one with **Use for
-  next Go Live**, or delete it. While live: watch page, pop-out chat window, Studio control room, copy link.
-  Custom thumbnails need a phone-verified channel; if YouTube refuses one, the stream still starts.
+- **YouTube page** (there while you are signed in; in the classic design **YouTube details…**): title, visibility,
+  description, tags, thumbnail (JPG or PNG up to 2 MB), audience ("made for kids"), category, playlist, languages, translated
+  titles, licence, paid promotion, altered content, embedding, likes, delay (normal / low / ultra-low), rewind (DVR). It is
+  saved as you type and used by the next Go Live; **Apply to live stream** sends it to what is live now. While live, each
+  stream has its own watch page, chat, control room and link. **Ads** shows only for channels that YouTube allows ads on.
+  **Scheduled streams**: create an upcoming stream for a date and time (with Dual output, both), pick one with **Use for
+  next Go Live**, or delete it. If YouTube refuses one detail, the stream still starts and the app says which.
 - The encoder is tested again for each stream resolution and frame rate, and these choices lock while live.
 - **Panel figures:** frames per second and Mbps actually sent, plus "repeated" (a frame was late, the
   previous one was sent again) and "skipped" (the encoder was behind, a frame was not sent).
@@ -198,6 +208,61 @@ Live streaming must be enabled on the channel (youtube.com/features; the first a
 
 The stream key, your own Google client (if any) and the sign-in token are stored encrypted for this Windows user
 (Windows DPAPI) and are never written to logs or shown on screen. **Sign out** revokes the app's access.
+
+### Kick
+
+**Stream to** sends the stream to YouTube, to Kick, or to **YouTube and Kick** at once (with Dual output, that is three streams).
+
+- **Server URL and stream key:** copy both from [Kick's dashboard](https://dashboard.kick.com/stream), Channel → Stream URL and Key.
+  Title and category are then set on Kick.
+- **Sign in with Kick:** brings the server URL and key in by itself, and lets you set title, category and up to 10 tags, also while
+  live. Kick's sign-in needs a client secret, which an open program cannot keep, so you make your own Kick app once: Kick →
+  Settings → Developer, redirect URL `http://localhost:47825/callback`, with permission to read and change the channel and to
+  read the stream key ([Kick's guide](https://docs.kick.com/getting-started/kick-apps-setup)). Its ID and secret are stored like
+  the stream key.
+- **What Kick gets:** landscape H.264 at a constant bitrate, at most 1080p60 and 8 Mbps, because
+  [Kick takes nothing else](https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com). Beside YouTube it is an encode of
+  its own; Test encoder times all streams together. 12 Mbps to YouTube and 7.5 to Kick need about 29 Mbps of upload.
+- If Kick fails, YouTube goes on. If the YouTube stream ends, Kick ends too. Recordings are of the YouTube stream, or of Kick's
+  when that is the only one.
+- In the Kick Partner Program, turn on Multistreaming in Kick's dashboard while you are also on YouTube
+  ([Kick's rules](https://help.kick.com/en/articles/11091744-multistreaming-on-the-kick-partner-program)).
+
+### Command line
+
+`capturestream-cli.exe`, beside `CaptureStream.exe`, controls the app from a terminal or a script (from source: `python cli.py`).
+
+```
+capturestream-cli open                     start the app
+capturestream-cli set title "GTA 6 night"  change a setting; `settings` lists them, `settings NAME` shows the choices
+capturestream-cli live                     go live, and wait until it is
+capturestream-cli scene brb                game, starting, brb, ending, image or video
+capturestream-cli record start             record stop prints the file
+capturestream-cli status --watch           --json for scripts
+capturestream-cli end                      end the stream
+```
+
+The whole YouTube page works too, once you are signed in inside the app:
+
+```
+capturestream-cli set description --file text.txt      a description of several lines
+capturestream-cli set thumbnail cover.png              also: playlist, made-for-kids, title-language, licence, ads ...
+capturestream-cli translate es --title "Noche de GTA"  title in another language
+capturestream-cli schedule add "2027-01-31 20:00"      also: schedule list, use ID, delete ID
+capturestream-cli set kick-category "Grand Theft Auto VI"
+capturestream-cli apply                                send changes to the stream that is live now
+```
+
+There is also `ads break|pause`, `capture start|stop`, `screenshot`, `key youtube|portrait|kick`, `test-encoder` and `close`; `--help` explains each.
+
+- It uses the app's own settings, checks and locks. A stream that everyone can see (public on YouTube, or Kick) needs `--yes`,
+  and so does deleting a scheduled stream.
+- AI agents can use it: `settings --json` and `status --json` are made for programs. Tell your agent to ask you before it adds
+  `--yes`, and before it answers made-for-kids, paid-promotion, altered-content or ads, because those answers are yours to give.
+- `key` asks for the stream key without showing it, or reads it from a pipe, so it does not end up in the terminal's history. A
+  key can be set but never read.
+- Commands go through a named pipe that only your own Windows user on this PC can open. Nothing listens on the network.
+- Exit codes: 0 done, 1 refused or failed (the text says why), 2 wrong command, 3 the app is not open.
 
 ### Encoding GPU
 
@@ -244,4 +309,4 @@ On a 60 Hz screen there is nothing to gain: it switches itself off there and the
 
 CaptureStream is free software under the [GNU General Public License, version 3](LICENSE). It comes with no warranty.
 Parts made by others are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). CaptureStream is not connected with
-or endorsed by YouTube, Google, AMD, NVIDIA, Intel or OBS.
+or endorsed by YouTube, Google, Kick, AMD, NVIDIA, Intel or OBS.

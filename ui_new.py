@@ -17,12 +17,13 @@ import theme as T
 from live_panel import LiveController
 from render_screen import SetupDialog
 from ui_pages import (AudioPage, CapturePage, DashboardPage, OverlayPage, PerformancePage, ScenesPage, SettingsPage,
-                      StreamingPage)
+                      StreamingPage, YouTubePage)
 from ui_widgets import Chip, Toast, WheelGuard, put_text
 
 NAV = (("dashboard", "Dashboard"), ("capture", "Capture"), ("audio", "Audio"), ("streaming", "Streaming"),
-       ("overlay", "Overlay"), ("scenes", "Scenes"), ("performance", "Performance"), ("settings", "Settings"))
-STREAMING = 3
+       ("overlay", "Overlay"), ("scenes", "Scenes"), ("performance", "Performance"), ("settings", "Settings"), ("youtube", "YouTube"))
+STREAMING, YOUTUBE = 3, 8
+MENU = (0, 1, 2, 3, YOUTUBE, 4, 5, 6, 7)     # the order they are shown in; YouTube only while signed in
 
 
 class NewLive(LiveController):
@@ -48,8 +49,8 @@ class NewLive(LiveController):
             self.lbl_stats.setText("\n".join(self.lbl_stats.text().split("\n")[2:]))
 
     def open_dashboard(self):
-        super().open_dashboard()
-        self.dash.setStyleSheet("")          # use the app's new style, not the window's own older one
+        if self.yt.signed_in:
+            self.win.go(YOUTUBE)
 
     def _open_editor(self):
         super()._open_editor()
@@ -118,7 +119,7 @@ class NewWindow(core.MainWindow):
             panel.setParent(self._hidden)    # their controls are placed on the pages; what is left stays hidden
         self.setup_form = None
         self.pages = [P(self) for P in (DashboardPage, CapturePage, AudioPage, StreamingPage, OverlayPage, ScenesPage,
-                                        PerformancePage, SettingsPage)]
+                                        PerformancePage, SettingsPage, YouTubePage)]
         for p in self.pages:
             self.stack.addWidget(p)
         self.toast = Toast(self.root)
@@ -163,7 +164,8 @@ class NewWindow(core.MainWindow):
         v.setContentsMargins(10, 14, 10, 14)
         v.setSpacing(4)
         self.nav = QButtonGroup(self)
-        for i, (ic, name) in enumerate(NAV):
+        for i in MENU:
+            ic, name = NAV[i]
             b = QPushButton(f"  {name}", objectName="nav")
             b.setCheckable(True)
             b.setIcon(T.icon(ic, T.DIM, T.CYAN))
@@ -281,6 +283,9 @@ class NewWindow(core.MainWindow):
         put_text(self.st_mid, f"{size}  ·  {rate}  ·  {sound}")
         self.stack.currentWidget().sync()
         signed = self.live.yt.signed_in
+        self.nav.button(YOUTUBE).setVisible(signed)
+        if not signed and self.stack.currentIndex() == YOUTUBE:
+            self.go(STREAMING)
         if signed != self._signed:
             self._signed = signed
             self.log("YouTube account connected" if signed else "YouTube account signed out", T.GREEN if signed else None)
@@ -307,6 +312,8 @@ class NewWindow(core.MainWindow):
             return "● PREPARING…"
         if L.finishing:
             return "● FINISHING…"
+        if L._ending and L.engine.state == "off":      # the portrait stream still sends its last seconds
+            return "● ENDING…"
         if not L.engine.streaming or L.engine.state == "off":
             return "● OFFLINE"
         return {"live": "● LIVE", "starting": "● CONNECTING…", "ending": "● ENDING…"}.get(L.engine.state, "● OFFLINE")

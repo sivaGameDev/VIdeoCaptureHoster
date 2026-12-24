@@ -104,12 +104,20 @@ def gpu_args(encoder, gpu):
     return a + ["-init_hw_device", "qsv=intel@card"] if encoder.endswith("_qsv") else a
 
 
-def measure_encoder(ffmpeg, encoder, preset, width, height, fps, kbps=12000, seconds=4, gpu=None):
-    """Encode a moving test picture as fast as possible; returns frames per second (0 if it failed)."""
+def measure_encoder(ffmpeg, encoder, preset, width, height, fps, kbps=12000, seconds=4, gpu=None, also=None):
+    """Encode a moving test picture as fast as possible; returns frames per second (0 if it failed).
+    also: [(width, height, fps, encoder)] of the streams encoded at the same time; encoder "" means the same one."""
     cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1",
            *gpu_args(encoder, gpu), "-f", "lavfi", "-i",
            f"testsrc2=s={width}x{height}:r={fps_text(fps)},format=nv12", "-t", str(seconds)]
     cmd += encoder_args(encoder, preset, kbps, fps) + ["-f", "null", "-"]
+    if also:
+        at = cmd.index("-t")
+        inputs, outputs = [], []
+        for i, (aw, ah, afps, enc) in enumerate(also, start=1):
+            inputs += ["-f", "lavfi", "-i", f"testsrc2=s={aw}x{ah}:r={fps_text(afps)},format=nv12"]
+            outputs += ["-map", f"{i}:v", "-t", str(seconds)] + encoder_args(enc or encoder, preset, kbps, afps) + ["-f", "null", "-"]
+        cmd = cmd[:at] + inputs + ["-map", "0:v"] + cmd[at:] + outputs
     try:
         t = time.perf_counter()
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=60, creationflags=NO_WINDOW)
@@ -122,13 +130,16 @@ def measure_encoder(ffmpeg, encoder, preset, width, height, fps, kbps=12000, sec
     return (frames[-1] / took) if frames and took > 0 else 0.0
 
 
-def pick_encoder(ffmpeg, width, height, fps, headroom=1.35, progress=None, gpus=(), software=True, codec=""):
+def pick_encoder(ffmpeg, width, height, fps, headroom=1.35, progress=None, gpus=(), software=True, codec="",
+                 also=None):
     """Best-quality encoder that keeps up with the frame rate on this PC, with room to spare.
 
     Returns (encoder, preset, measured_fps, gpu id) or None. gpus: the cards that may be used, best first
     (gpus.list_gpus); empty leaves the card to FFmpeg. software: the processor may do it if no card can.
     codec: "hevc" or "h264" for only that format; as that is the user's own choice, the fastest one that just
     keeps up is taken when none has room to spare.
+    also: [(width, height, fps, format)] of the streams that have to be encoded at the same time. format "" is the
+    main stream's; "h264" is H.264 on the same card.
     Each candidate is timed for a few seconds; an encoder that fails once is not tried again on that card.
     """
     tries = []
@@ -144,7 +155,8 @@ def pick_encoder(ffmpeg, width, height, fps, headroom=1.35, progress=None, gpus=
             continue
         if progress:
             progress(f"{ENCODER_LABEL[enc]} · {preset}" + (f" · {g['name']}" if g else ""))
-        got = measure_encoder(ffmpeg, enc, preset, width, height, fps, gpu=g["index"] if g else None)
+        got = measure_encoder(ffmpeg, enc, preset, width, height, fps, gpu=g["index"] if g else None,
+                              also=[(*a[:3], a[3] and (enc if enc == "libx264" else f"{a[3]}_{enc.split('_')[1]}")) for a in also or ()])
         if got <= 0:
             dead.add((enc, gid))
             continue
@@ -158,12 +170,23 @@ def pick_encoder(ffmpeg, width, height, fps, headroom=1.35, progress=None, gpus=
 SHAPES = ("wide", "square", "vertical")      # 16:9 as captured, 1:1, 9:16
 
 
+def layout(shape):
+    """(shape, cover, back) of "vertical/75/blur": the game fills 75 % of the portrait picture's height, in its middle, with
+    the blurred game (or "black") above and below. Less cover shows more of the game's width; cover 0 shows all of it.
+    A plain "vertical" is filled by the game."""
+    base, _, rest = (shape or "wide").partition("/")
+    cover, _, back = rest.partition("/")
+    return base, int(cover) if cover.isdigit() and int(cover) <= 100 else 100, "black" if back == "black" else "blur"
+
+
 def crop_box(width, height, shape="wide"):
-    """(w, h, x, y) of the part of the capture that is sent: all of it, or the middle square or 9:16 strip."""
+    """(w, h, x, y) of the part of the capture that is sent: all of it, or the middle square or 9:16 strip (wider when
+    the game does not fill the portrait picture, see layout())."""
+    shape, cover, _back = layout(shape)
     if shape == "square":
         cw = min(width, height)
     elif shape == "vertical":
-        cw = min(width, max(2, int(round(height * 9 / 16 / 2)) * 2))
+        cw = width if not cover else min(width, max(2, int(round(height * 9 / 16 * 100 / cover / 2)) * 2))
     else:
         return int(width), int(height), 0, 0
     cw -= cw % 2
@@ -174,6 +197,7 @@ def output_mode(width, height, fps, out_height=0, out_fps=0, shape="wide"):
     """(width, height, fps) the stream is sent at. 0 = same as the capture. out_height is the short side
     (1080 = 1920x1080 wide, 1080x1080 square, 1080x1920 vertical). The frame rate is never raised above the
     capture's (that would only send the same pictures twice)."""
+    shape = layout(shape)[0]                         # the size is that of the whole picture, not of the game in it
     width, height = crop_box(width, height, shape)[:2]
     short = min(width, height)
     if out_height and int(out_height) != short:
@@ -184,6 +208,25 @@ def output_mode(width, height, fps, out_height=0, out_fps=0, shape="wide"):
     if out_fps and float(out_fps) < fps - 0.5:
         fps = float(out_fps)
     return int(width), int(height), float(fps)
+
+
+def framed(box, ow, oh, shape):
+    """Filters that put the cut-out part of the game (box) into the middle of a portrait picture of ow x oh, or "" when it
+    fills the picture. Only the bars above and below it are
+    made, from a copy blurred at a tenth of the size: that keeps the cost low."""
+    base, cover, back = layout(shape)
+    gh = int(round(ow * box[1] / box[0] / 2)) * 2
+    if base != "vertical" or cover == 100 or gh >= oh:
+        return ""
+    game, y = f"scale={ow}:{gh}:flags=lanczos", (oh - gh) // 4 * 2
+    if back == "black":
+        return f"format=yuv420p,{game},pad={ow}:{oh}:0:{y}:black"
+    sw, w, h = max(2, int(round(box[1] * 9 / 16 / 2)) * 2), ow // 20 * 2, oh // 20 * 2
+    low = oh - gh - y                                # the bars: y rows above the game, low rows below it
+    a, b = (max(2, int(round(n * h / oh / 2)) * 2) for n in (y, low))
+    return (f"format=yuv420p,split[fg][bk];[bk]crop='min(iw,{sw})':ih,scale={w}:{h}:flags=area,"
+            f"boxblur=5:2,lutyuv=y='16+(val-16)*0.55',split[b1][b2];[b1]crop={w}:{a}:0:0,scale={ow}:{y}:flags=bilinear[up];"
+            f"[b2]crop={w}:{b}:0:{h - b},scale={ow}:{low}:flags=bilinear[dn];[fg]{game}[gg];[up][gg][dn]vstack=3")
 
 
 def logo_filter(logo, h, pre, post, box=None):
@@ -200,6 +243,8 @@ def logo_filter(logo, h, pre, post, box=None):
     y = str(m) if logo["pos"] in ("tl", "tr") else f"H-h-{m}"
     alpha = max(0.05, min(1.0, logo["opacity"] / 100))
     lw = max(2, int(logo["ratio"] * lh / 2 + 0.5) * 2)
+    if box and lw > box[0] - 2 * m:                  # a wide logo in a narrow picture: as wide as fits
+        lw, lh = (box[0] - 2 * m) // 2 * 2, max(2, int(lh * (box[0] - 2 * m) / lw / 2) * 2)
     cut = f"{box[0]}:{box[1]}:{box[2]}:{box[3]}" if box else f"iw:{h}:0:0"
     return (f"[0:v]{pre}format=yuv420p,split[a][b];[a]crop={cut}[bg];"
             f"[b]crop=16:2:8:{h},extractplanes=y,lut=c0='if(gt(val,128),255,0)',scale={lw}:{lh}:flags=neighbor[on];"
@@ -868,7 +913,7 @@ class StreamCore:
         cmd += ["-f", fmt[0], "-ar", str(fmt[1]), "-ac", str(fmt[2]), "-thread_queue_size", "1024", "-i", addr]
         threading.Thread(target=self._audio_sender, args=(self._listener, fmt[1], block), daemon=True).start()
         vf = [f"fps={fps_text(ofps)}"] if ofps != c["fps"] else []
-        size = f"scale={ow}:{oh}:flags=lanczos" if (ow, oh) != box[:2] else ""
+        size = framed(box, ow, oh, shape) or (f"scale={ow}:{oh}:flags=lanczos" if (ow, oh) != box[:2] else "")
         if c["logo"]:
             cmd += ["-i", c["logo"]["path"], "-filter_complex",
                     logo_filter(c["logo"], h, "".join(f + "," for f in vf), "," + size if size else "",

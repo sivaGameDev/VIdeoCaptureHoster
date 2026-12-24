@@ -16,12 +16,13 @@
   <h1>Setup guide</h1>
   <div class="muted">From the download to your first stream, and the settings that work best</div>
 </div></header>
+<p class="muted">This guide describes version 2.3. If you have an older version, some of it is not in your app yet.</p>
 
 <div class="card">
 <p><b>On this page:</b> <a href="#install">Install</a> · <a href="#capture">Capture card</a> · <a href="#audio">Sound</a> ·
-<a href="#youtube">Connect YouTube</a> · <a href="#settings">Best settings</a> · <a href="#dual">Landscape + portrait</a> · <a href="#golive">Go live</a> ·
+<a href="#youtube">Connect YouTube</a> · <a href="#kick">Kick</a> · <a href="#settings">Best settings</a> · <a href="#dual">Landscape + portrait</a> · <a href="#golive">Go live</a> ·
 <a href="#record">Record</a> · <a href="#scenes">Scenes and logo</a> · <a href="#screen">Upscaling and frame generation</a> ·
-<a href="#update">Update</a> · <a href="#keys">Keys</a></p>
+<a href="#cli">Commands</a> · <a href="#update">Update</a> · <a href="#keys">Keys</a></p>
 </div>
 
 <h2 id="install">1. Install</h2>
@@ -70,6 +71,16 @@ the full sound.</p>
 </div>
 <p>Never show your stream key to anyone: whoever has it can stream to your channel. The app stores it encrypted.</p>
 
+<h3 id="kick">Kick, alone or together with YouTube</h3>
+<p>On the Streaming page, set <b>Stream to</b> to <b>Kick</b> or <b>YouTube and Kick</b>. Then paste the server URL and stream key from
+<a href="https://dashboard.kick.com/stream">Kick's dashboard</a> (Channel → Stream URL and Key).</p>
+<p>If you prefer to sign in, make your own Kick app first, once: Kick lets programs in only that way. Press <b>Sign in with Kick</b> and
+the app shows the steps. Signed in, you can also set Kick's title, category and tags in the app.</p>
+<p>Kick gets landscape H.264 at up to 1080p60 and 8 Mbps. With YouTube at 12 Mbps and Kick at 7.5, you need about 29 Mbps of upload.
+In the Kick Partner Program, turn on <b>Multistreaming</b> in Kick's dashboard while you are also on YouTube:
+<a href="https://help.kick.com/en/articles/11091744-multistreaming-on-the-kick-partner-program">Kick asks for it and pays less for that
+time</a>.</p>
+
 <h2 id="settings">5. Best settings</h2>
 <figure>
   <img src="img/streaming.jpg" width="1400" height="614" loading="lazy" alt="The Streaming page with account, stream details, Go Live button and encoder test">
@@ -107,7 +118,7 @@ Test encoder.</p>
   <tr><td>Bitrate mode</td><td><b>Constant</b> for live. <b>Variable</b> is good for recordings, but its peaks reach 1.5 times the
       bitrate.</td></tr>
   <tr><td>Encoding GPU</td><td><b>Automatic:</b> your dedicated graphics card first.</td></tr>
-  <tr><td>Delay (Dashboard…)</td><td><b>Normal.</b> Low and ultra-low delay make loading pauses more likely for viewers.</td></tr>
+  <tr><td>Delay (YouTube page)</td><td><b>Normal.</b> Low and ultra-low delay make loading pauses more likely for viewers.</td></tr>
   <tr><td>Direct stream</td><td><b>On</b> for the plain game picture. Turn it off to use a logo or scenes.</td></tr>
 </table></div>
 <p><b>Test encoder</b> times your PC with these settings and picks the best encoder that keeps up. Close your game's launcher,
@@ -117,15 +128,16 @@ video editors and other heavy programs first, so the result is fair.</p>
 <p>From version 2.3, one Go Live can start two streams: the normal landscape one, and a portrait one (9:16) for viewers on phones.</p>
 <ol>
   <li>On the Streaming page, tick <b>Also send a portrait stream</b> under Dual output.</li>
-  <li>Check the <b>title ending</b>. The portrait stream gets your title with this after it, for example
-      "My stream | Portrait".</li>
-  <li>Tick <b>Preview both streams</b> to see what each will show. Portrait shows the middle of the game; the sides are cut off.</li>
+  <li>Set one title on the YouTube page. The portrait stream gets the same one with "| Portrait" after it; the title box keeps
+      room for that.</li>
+  <li>Tick <b>Preview both streams</b> to see what each will show. Portrait shows the middle of the game; a lower <b>Scale</b> cuts off less at the sides.</li>
   <li>Press <b>Test encoder</b>. It times both streams together.</li>
 </ol>
 <div class="scroll"><table>
   <tr><th>Setting</th><th>Best choice</th></tr>
-  <tr><td>Portrait resolution</td><td><b>720x1280.</b> The strip cut from a 1080p capture is 608x1080, so this already holds all of its
-      detail.</td></tr>
+  <tr><td>Scale</td><td><b>75%.</b> The game fills three quarters of the height, so more of its width fits than at 100%. Lower shows
+      more of the game, but smaller. The space above and below is filled with the blurred game (or black).</td></tr>
+  <tr><td>Portrait resolution</td><td><b>720x1280.</b> From a 1080p capture this holds nearly all of the detail.</td></tr>
   <tr><td>Portrait frame rate</td><td><b>Same as capture</b>, or 30 from 60 if the encoder test does not pass.</td></tr>
   <tr><td>Portrait bitrate</td><td><b>6 Mbps</b> in H.265, 9 in H.264.</td></tr>
   <tr><td>Upload speed</td><td>Both streams share it. 12 + 6 Mbps needs about <b>27 Mbps</b> of upload.</td></tr>
@@ -137,15 +149,15 @@ stream in YouTube Studio.</p>
 <h2 id="golive">7. Go live</h2>
 <ol>
   <li>Open the Render Screen and check picture and sound.</li>
-  <li>Set the title. For the first try, set visibility to <b>Private</b>: only you can see it.</li>
+  <li>On the <b>YouTube</b> page, set the title. For the first try, set visibility to <b>Private</b>: only you can see it.</li>
   <li>Press <b>Go Live</b> and wait for <b>● LIVE</b>. Watch it with <b>Open stream</b>.</li>
   <li>Keep an eye on two figures: <b>Repeated</b> (a frame came late) and <b>Skipped</b> (the encoder was behind). Both should
       stay close to zero.</li>
   <li>When all is well, change the visibility, or end this stream and start the real one.</li>
   <li><b>End stream</b> sends everything up to your click, then waits a moment so viewers see the end too.</li>
 </ol>
-<p>Keep the Render Screen open while live: closing it ends the stream. With the Google sign-in, <b>Dashboard…</b> also lets you
-schedule streams, change the thumbnail and open the chat.</p>
+<p>Keep the Render Screen open while live: closing it ends the stream. With the Google sign-in, the <b>YouTube</b> page also
+has description, tags, playlist, languages, scheduled streams and, while live, the chat of each stream.</p>
 
 <h2 id="record">8. Record</h2>
 <p>Press <kbd>Ctrl</kbd>+<kbd>R</kbd>. Files go to <code>Videos\CaptureStream</code> as MP4, with the settings of the Streaming page.</p>
@@ -188,11 +200,25 @@ settings are kept. If you put <code>ffmpeg.exe</code> beside the old version, co
 </table>
 <p>Something not working? See <a href="help.html">Help</a>.</p>
 
+<h2 id="cli">Commands for a terminal or script</h2>
+<p>From version 2.3 the download also holds <b>capturestream-cli.exe</b>. Open a terminal in the app's folder and type, for example:</p>
+<pre>.\capturestream-cli open
+.\capturestream-cli set title "GTA 6 night"
+.\capturestream-cli live
+.\capturestream-cli scene brb
+.\capturestream-cli end</pre>
+<p>Once you are signed in, the YouTube page works too: <code>set thumbnail</code>, <code>set playlist</code>, <code>translate</code>,
+<code>schedule</code>, and <code>apply</code> to send changes to a live stream.</p>
+<p>An AI agent on your PC can use these commands. Tell it to ask you before it adds <code>--yes</code> or answers questions about ads,
+paid promotion, AI-made content or "made for kids".</p>
+<p><code>--help</code> lists every command. Going live in public needs <code>--yes</code>. It works only for your own Windows user on
+the same PC.</p>
+
 <footer>
   <a href="index.html">Home</a> ·
   <a href="privacy.html">Privacy policy</a> ·
   <a href="https://github.com/sivaGameDev/VIdeoCaptureHoster/issues">Contact / report a problem</a><br>
-  CaptureStream is not affiliated with or endorsed by YouTube or Google. YouTube is a trademark of Google LLC.
+  CaptureStream is not affiliated with or endorsed by YouTube, Google or Kick. YouTube is a trademark of Google LLC.
 </footer>
 </main>
 </body>

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The eight workspaces of the new design. They show and drive the controls the app already has (the Render
+"""The workspaces of the new design. They show and drive the controls the app already has (the Render
 Screen settings form, the Go Live controller, the monitors); none of them has a backend of its own."""
 import os
 import platform
@@ -84,8 +84,8 @@ class DashboardPage(Page):
             h.addWidget(b, 1)
         c.body.addLayout(h)
         h = QHBoxLayout()
-        self.btn_dash = button("Stream dashboard", lambda: win.live.open_dashboard(), "pill", "youtube",
-                               tip="Description, thumbnail, scheduled streams and chat. Needs the YouTube sign-in.")
+        self.btn_dash = button("YouTube details", lambda: win.live.open_dashboard(), "pill", "youtube",
+                               tip="Title, visibility, description, thumbnail, scheduled streams and chat.")
         h.addWidget(button("Scene editor", lambda: win.live._open_editor(), "pill", "edit"))
         h.addWidget(self.btn_dash)
         h.addWidget(button("Output folder", lambda: os.startfile(win._out_dir()), "pill", "folder"))
@@ -146,7 +146,7 @@ class DashboardPage(Page):
         self.btn_rec.setToolTip("" if opened else "Start the capture first.")
         self.btn_shot.setEnabled(f is not None)
         self.btn_shot.setToolTip("" if f is not None else "Start the capture first.")
-        self.btn_dash.setEnabled(signed)
+        self.btn_dash.setVisible(signed)
         real = w.real_fps()
         self.gauges["fps"].set(100 * real / fps if real and fps else None, f"{real:.0f}" if real is not None else "—")
 
@@ -275,7 +275,7 @@ class StreamingPage(Page):
         super().__init__("Streaming", "Set up once, then go live with one button")
         self.win = win
         L = self.live = win.live
-        for w in (L.cmb_vis, L.cmb_shape, L.cmb_out, L.cmb_ofps, L.cmb_codec, L.cmb_kbps, L.cmb_rc, L.cmb_akbps, L.cmb_gpu, L.cmb_logo, L.cmb_lsize, L.cmb_lop, L.cmb_scene):
+        for w in (L.cmb_shape, L.cmb_out, L.cmb_ofps, L.cmb_codec, L.cmb_kbps, L.cmb_rc, L.cmb_akbps, L.cmb_gpu, L.cmb_logo, L.cmb_lsize, L.cmb_lop, L.cmb_scene, L.cmb_cover, L.cmb_back, L.cmb_pout, L.cmb_pfps, L.cmb_pkbps, *L.kick.boxes):
             win.guard(w)
         cols = CardGrid(2, 430)
         self.body.addWidget(cols)
@@ -292,10 +292,11 @@ class StreamingPage(Page):
         c.body.addWidget(L.lbl_state)
         restyle(L.btn_go, look="large")
         c.body.addWidget(L.btn_go)
+        c.body.addWidget(L.lbl_next)
         g = QGridLayout()
         g.setSpacing(8)
         self.tiles = {n: Tile(n) for n in ("Sending FPS", "Video bitrate", "Data sent", "Repeated frames", "Skipped frames",
-                                           "Duration", "Visibility", "YouTube")}
+                                           "Duration", "Visibility", "Live on")}
         for i, t in enumerate(self.tiles.values()):
             g.addWidget(t, i // 4, i % 4)
         for i in range(4):
@@ -303,7 +304,7 @@ class StreamingPage(Page):
         c.body.addLayout(g)
         c.body.addWidget(L.lbl_stats)
         h = QHBoxLayout()
-        for b in (L.btn_dash, L.btn_watch, L.btn_studio):
+        for b in (L.btn_dash, L.btn_watch, L.btn_watch2, L.btn_studio):
             h.addWidget(b)
         c.body.addLayout(h)
 
@@ -333,6 +334,7 @@ class StreamingPage(Page):
         # ---- left: account, details, extras
         c = GlassPanel("Account")
         left.layout().addWidget(c)
+        c.body.addWidget(row("Stream to", L.kick.cmb_dest))
         h = QHBoxLayout()
         h.addWidget(L.lbl_account, 1)
         h.addWidget(L.btn_sign)
@@ -340,14 +342,34 @@ class StreamingPage(Page):
         c.body.addWidget(L.btn_setup)
         self.row_key = row("Stream key", L.edt_key)
         c.body.addWidget(self.row_key)
+        self.row_pkey = row("Portrait key", L.edt_pkey)
+        c.body.addWidget(self.row_pkey)
         c.body.addWidget(L.lbl_hint)
-
-        c = GlassPanel("Stream details")
+        self.kick_card = c = GlassPanel("Kick")
         left.layout().addWidget(c)
-        for name, w in (("Title", L.edt_title), ("Visibility", L.cmb_vis), ("Shape", L.cmb_shape), ("Resolution", L.cmb_out),
+        c.body.addWidget(L.kick.form)
+
+        c = GlassPanel("Stream settings")
+        left.layout().addWidget(c)
+        for name, w in (("Shape", L.cmb_shape), ("Resolution", L.cmb_out),
                         ("Frame rate", L.cmb_ofps), ("Video format", L.cmb_codec), ("Video bitrate", L.cmb_kbps), ("Bitrate mode", L.cmb_rc), ("Audio bitrate", L.cmb_akbps),
                         ("Encoding GPU", L.cmb_gpu)):
             c.body.addWidget(row(name, w))
+
+        c = GlassPanel("Portrait · dual output")
+        left.layout().addWidget(c)
+        c.body.addWidget(L.chk_dual)
+        self.lbl_dual = QLabel("Goes live twice at once: the normal landscape stream and a portrait one for phones, each with "
+                               "its own page and chat.", objectName="small")
+        self.lbl_dual.setWordWrap(True)
+        c.body.addWidget(self.lbl_dual)
+        self.dual_rows = [row("Resolution", L.cmb_pout), row("Frame rate", L.cmb_pfps), row("Video bitrate", L.cmb_pkbps)]
+        self.row_cover, self.row_back = row("Scale", L.cmb_cover), row("Empty space", L.cmb_back)
+        for r in (self.row_cover, self.row_back, *self.dual_rows):
+            c.body.addWidget(r)
+        c.body.addWidget(L.lbl_dual)
+        c.body.addWidget(L.chk_dprev)
+        c.body.addWidget(L.dual_preview)
 
         c = GlassPanel("Stream configuration")
         left.layout().addWidget(c)
@@ -364,14 +386,22 @@ class StreamingPage(Page):
         c.body.addWidget(L.logo_preview)               # L.show_preview decides when it is there
         left.layout().addStretch(1)
         self.body.addStretch(1)
-        self.lockable = [(w, w.toolTip()) for w in (L.edt_title, L.cmb_shape, L.cmb_out, L.cmb_ofps, L.cmb_codec, L.cmb_kbps, L.cmb_rc, L.cmb_akbps, L.cmb_gpu, L.chk_direct,
+        self.lockable = [(w, w.toolTip()) for w in (L.cmb_shape, L.cmb_out, L.cmb_ofps, L.cmb_codec, L.cmb_kbps, L.cmb_rc, L.cmb_akbps, L.cmb_gpu, L.chk_direct,
                                                     L.cmb_logo, L.btn_logo, L.cmb_lsize, L.cmb_lop, L.chk_preview, L.edt_key, L.btn_test,
-                                                    L.btn_sign, L.cmb_vis)]
+                                                    L.btn_sign, L.chk_dual, L.cmb_cover, L.cmb_back, L.cmb_pout, L.cmb_pfps, L.cmb_pkbps, L.edt_pkey, L.chk_dprev, L.kick.cmb_dest,
+                                                    L.kick.edt_server, L.kick.edt_key, L.kick.cmb_kbps, L.kick.btn_sign)]
 
     def sync(self):
         L = self.live
         direct, signed = L.chk_direct.isChecked(), L.yt.signed_in
-        self.row_key.setVisible(not signed)
+        self.row_key.setVisible(not signed and not L.kick.only)
+        self.kick_card.setVisible(L.kick.on)
+        dual = L.dual
+        self.row_pkey.setVisible(dual and not signed)
+        self.row_cover.setVisible(L.portrait)
+        self.row_back.setVisible(L.portrait and L.cmb_cover.currentData() != 100)
+        for r in self.dual_rows:
+            r.setVisible(dual)
         for r in self.extra_rows:
             r.setVisible(not direct)
         put_text(self.lbl_direct, "The captured picture goes straight to the encoder, untouched. Untick to use a logo and "
@@ -379,15 +409,19 @@ class StreamingPage(Page):
         restyle(L.btn_go, "danger" if L.streaming else "primary")
         if L.btn_go.text() == "…":
             L.btn_go.setText(L.lbl_state.text())
-        running = L.engine.state != "off" or L._busy or L.finishing
+        running = not L.idle or L._busy or L.finishing
         why = "Locked while live. End the stream to change this." if L.streaming else "Locked while recording. Stop it to change this."
         for w, tip in self.lockable:
             if w.isEnabled():
                 t = tip
             elif running:
                 t = why
+            elif L.kick.only and w in (L.cmb_shape, L.cmb_codec, L.cmb_kbps, L.cmb_rc, L.chk_dual):
+                t = "Kick gets landscape H.264 at a constant bitrate. Its bitrate is in the Kick box."
+            elif w is L.cmb_shape:
+                t = "With Dual output on, this stream is the landscape one."
             else:
-                t = "Sign in to YouTube to set this here. With a stream key it is set in YouTube Studio."
+                t = tip
             if w is not L.btn_logo and w.toolTip() != t:
                 w.setToolTip(t)
         on_air = L.streaming and L.engine.state == "live"
@@ -403,10 +437,11 @@ class StreamingPage(Page):
         t = self.tiles
         if on_air:
             s = int(time.time() - L.engine.started_at)
-            t["Duration"].set(f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}")
-            t["Visibility"].set(L.broadcast["privacy"].upper() if L.broadcast else "STREAM KEY")
-            t["YouTube"].set("Connected")
-            t["YouTube"].setToolTip(L.yt_line)
+            t["Duration"].set(f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}" if L.engine.started_at else "—")
+            t["Visibility"].set(L.broadcast["privacy"].upper() if L.broadcast else "PUBLIC" if L.kick.only else "STREAM KEY")
+            t["Live on"].set({"youtube": "YouTube", "kick": "Kick"}.get(L.kick.cmb_dest.currentData()) or
+                             ("YouTube + Kick" if L.engine3.active else "YouTube"))
+            t["Live on"].setToolTip(L.yt_line)
         else:
             for tile in t.values():
                 tile.set("—")
@@ -418,6 +453,21 @@ class StreamingPage(Page):
         t["Data sent"].set(f"{s.get('bytes', 0) / 1048576:.0f} MB")
         t["Repeated frames"].set(str(s.get("repeated", 0)))
         t["Skipped frames"].set(str(s.get("skipped", 0)))
+
+
+class YouTubePage(Page):
+    """What YouTube shows about the stream. Only there while signed in."""
+
+    def __init__(self, win):
+        super().__init__("YouTube", "What viewers see about your stream. Saved as you type and used by the next Go Live")
+        self.panel = win.live.youtube_panel()
+        for w in self.panel.boxes:
+            win.guard(w)
+        self.body.addWidget(self.panel)
+        self.body.addStretch(1)
+
+    def sync(self):
+        pass                                 # the Go Live code refreshes the panel itself
 
 
 class OverlayPage(FormPage):
@@ -757,7 +807,7 @@ class SettingsPage(Page):
         put_text(self.lbl_dev, self.win.setup_form.cmb_dev.currentText())
         for kind, lab in self.paths.items():
             put_text(lab, self.win._out_dir(kind))
-        busy = self.win.live.engine.state != "off"
+        busy = not self.win.live.idle
         self.btn_old.setEnabled(not busy)
         self.btn_old.setToolTip("End the stream or recording first." if busy else
                                 "Opens the old window in place of this one. Its 'Try the new UI' button brings you back.")

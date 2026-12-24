@@ -27,12 +27,14 @@ $p = Start-Process "build\dist\CaptureStream.exe" "--self-test `"$report`"" -Pas
 if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "The built exe did not finish its self-test" }
 Get-Content $report
 if ((Get-Content $report)[-1] -ne "PASSED") { throw "The built exe did not pass its self-test" }
+$said = & "build\dist\capturestream-cli.exe" --version
+if ($said -ne "capturestream-cli $version") { throw "The command line program does not start: $said" }
 
 $name = "CaptureStream-$version-windows-x64"
 $folder = "build\$name"
 if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
 New-Item -ItemType Directory -Force $folder, "release" | Out-Null
-Copy-Item "build\dist\CaptureStream.exe", "LICENSE", "THIRD-PARTY-NOTICES.md" $folder
+Copy-Item "build\dist\CaptureStream.exe", "build\dist\capturestream-cli.exe", "LICENSE", "THIRD-PARTY-NOTICES.md" $folder
 Copy-Item "packaging\README.txt" $folder
 Copy-Item "licenses" $folder -Recurse
 # made with Python: Windows PowerShell writes backslashes into zips and Windows line ends into the checksum file

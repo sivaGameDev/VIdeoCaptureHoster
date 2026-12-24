@@ -591,7 +591,7 @@ class MainWindow(QMainWindow):
         return p
 
     def _build_live_panel(self):
-        p = GlassPanel("Go live · YouTube")
+        p = GlassPanel("Go live")
         self.live = self.live_class(self, p)
         self.live.engine.recordingChanged.connect(self._on_rec_state)
         self.live.engine.recorded.connect(self._on_recorded)
@@ -1109,8 +1109,7 @@ class MainWindow(QMainWindow):
         self.frame_times.append(now)
         self.frames_total += 1
         self.last_frame = frame
-        if self.live.engine.active:
-            self.live.engine.push_frame(frame)      # the same frame also goes to the live stream
+        self.live.push_frame(frame)                 # the same frame also goes to the live stream(s)
 
     def _update_live_stats(self):
         self._tick += 1
@@ -1171,9 +1170,11 @@ class MainWindow(QMainWindow):
         f = self.last_frame
         if f is None or not f.isValid():
             self._toast("No video frame to capture yet.")
-            return
+            return ""
         path = os.path.join(self._out_dir("shot"), time.strftime("CaptureStream_%Y%m%d_%H%M%S.png"))
-        self._toast(f"Screenshot saved: {path}" if f.toImage().save(path) else "Could not save screenshot.")
+        saved = f.toImage().save(path)
+        self._toast(f"Screenshot saved: {path}" if saved else "Could not save screenshot.")
+        return path if saved else ""
 
     def toggle_record(self):
         """Record through the stream encoder (the Go live panel's settings). While live the file is
@@ -1196,7 +1197,10 @@ class MainWindow(QMainWindow):
         self.btn_rec.style().unpolish(self.btn_rec)
         self.btn_rec.style().polish(self.btn_rec)
 
+    last_recording = ""                      # the newest finished file, for the command line
+
     def _on_recorded(self, text, ok):
+        self.last_recording = os.path.normpath(text) if ok else f"Not saved: {text}"
         self._toast(f"Recording saved: {os.path.normpath(text)}" if ok else text)
 
     def _toast(self, msg):
@@ -1252,7 +1256,7 @@ class MainWindow(QMainWindow):
 
     def change_ui(self, style):
         """Swap this window for the other design, with the same settings."""
-        if self.live.engine.state != "off" or self.live.engine.saving or self.live._busy:
+        if not self.live.idle or self.live.engine.saving or self.live._busy:
             self._toast("End the stream or recording first, then switch the design.")
             return
         self.settings.setValue("ui_style", style)
@@ -1315,6 +1319,7 @@ def self_test(report):
     and with empty settings of its own, and writes the result to FILE. Opens no device, sends nothing."""
     import tempfile
     import traceback
+    from command_link import CommandLink
     from version import VERSION
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     folder = tempfile.mkdtemp()
@@ -1333,6 +1338,10 @@ def self_test(report):
             for page in getattr(w, "pages", []):
                 page.grab()
             w.grab()
+            link = CommandLink(lambda w=w: w, f"CaptureStream.self-test.{os.getpid()}")
+            if not link.server.isListening() or link.run({"do": "status"})["state"] != "offline" or not link.run({"do": "settings"}):
+                raise RuntimeError("the command line cannot reach the app")
+            link.server.close()
             w.close()
             lines.append(f"design '{style}': ok")
         lines.append("PASSED")
@@ -1362,6 +1371,9 @@ def main():
         splash.show()
         app.processEvents()
     app.window = w = make_window(str(QSettings(SETTINGS_NAME, SETTINGS_NAME).value("ui_style", "new")))
+
+    from command_link import CommandLink
+    app.commands = CommandLink(lambda: app.window)
 
     def ready():
         w.show()

@@ -1,5 +1,33 @@
 # Changes
 
+## 2.3.0
+
+- Dual output: Go Live can start two streams at once, the normal landscape one and a portrait one (9:16, the middle of
+  the picture) for phones. The portrait stream gets the same title with "| Portrait" after it (the title box keeps room for that), its
+  own resolution, frame rate and bitrate, and its own page and chat on YouTube. Test encoder times both together. If the
+  portrait stream fails, the landscape one goes on. With stream keys instead of the Google sign-in, it needs a second key.
+- Scale for portrait pictures: the game fills 100% of the height as before, or 85% to 50% of it in the middle, which shows more
+  of its width, or the whole game. The empty space above and below is filled with the blurred game, or black.
+- Kick: "Stream to" sends the stream to YouTube, to Kick, or to both at once. Paste Kick's server URL and stream key, or sign in
+  with your own Kick app, which brings both in by itself and lets you set the title, category and tags here. Kick always gets
+  landscape H.264 at a constant bitrate, within its limits (1080p60, 8 Mbps), as an encode of its own. If Kick fails, YouTube
+  goes on. The upload and the GPU carry one more stream.
+- Command line: capturestream-cli.exe controls the app from a terminal or a script: open, go live, end, scenes, recording,
+  screenshots, settings, the whole YouTube page, scheduled streams, translations, the Kick category, changes to a live stream,
+  stream keys, encoder test and status (also as JSON). Going live in public needs --yes. Only your own
+  Windows user on this PC can use it; nothing listens on the network.
+- New YouTube page, there while you are signed in, with everything YouTube lets an app set: title, visibility, description
+  (now up to 5,000 characters), tags, thumbnail, playlist, languages and translations, licence, paid promotion, altered
+  content, embedding, likes, delay, rewind, and streams scheduled for later (with Dual output, both at once). It is saved as
+  you type. While live it shows both streams with their links. Channels that YouTube allows ads on also get an Ads box.
+- The Streaming page now holds only stream settings and the account. Without the sign-in it asks for a stream key, and with
+  Dual output a second one for the portrait stream; what needs the sign-in is hidden.
+- Changing the visibility while live no longer resets the video's other settings, such as embedding.
+- Waiting scenes fit Square and Vertical streams: titles, countdown and logo are drawn inside the part that is sent
+  instead of being cut off at the sides.
+- Classic design: the "Direct stream" box no longer lies on top of the encoding GPU's.
+- A new setup guide and help pages on the website, whose download button always gives the newest version.
+
 ## 2.2.2
 
 - Stream shape: Landscape 16:9 as before, or Square 1:1 and Vertical 9:16 for viewers on phones. Square and

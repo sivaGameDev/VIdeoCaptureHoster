@@ -8,6 +8,9 @@ CaptureStream
    Watching the capture card works without it.
 3. Start CaptureStream.exe.
 
+capturestream-cli.exe controls the app from a terminal or a script. Keep it beside CaptureStream.exe and run
+capturestream-cli --help to see the commands. You do not need it to use the app.
+
 Windows may say "Windows protected your PC", because this program is not signed. Check that you downloaded it from
 the project's own GitHub page, compare the SHA-256 checksum there if you like, then choose More info > Run anyway.
 
