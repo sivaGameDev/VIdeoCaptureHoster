@@ -8,12 +8,13 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<nav aria-label="Pages"><div><a href="index.html">CaptureStream</a><a href="guide.html">Setup guide</a><a href="guide.html#settings">Best settings</a><a href="help.html">Help</a><a href="privacy.html" aria-current=page>Privacy</a></div></nav>
 <main>
 <header>
   <img src="icon.png" alt="CaptureStream icon">
   <div>
     <h1>Privacy policy</h1>
-    <div class="muted">CaptureStream · last updated 22 December 2026</div>
+    <div class="muted">CaptureStream · last updated 24 December 2026</div>
   </div>
 </header>
 
@@ -39,7 +40,8 @@ CaptureStream uses the YouTube API Services for this. Through them it:</p>
   <tr><th>Reads</th><td>your channel's name (to show which account is connected); your live streams and
       upcoming live broadcasts (to reuse its stream entry and list broadcasts you planned in the app);
       the status and stream health of your broadcast while you are live.</td></tr>
-  <tr><th>Creates or changes</th><td>a reusable stream entry named "CaptureStream"; live broadcasts with the
+  <tr><th>Creates or changes</th><td>a reusable stream entry named "CaptureStream" (and
+      "CaptureStream Portrait" if you use Dual output); live broadcasts with the
       title, description, visibility, category, "made for kids" setting, latency, DVR setting and thumbnail
       that you choose in the app; changes to those settings that you make in the app; starting and ending
       the broadcast.</td></tr>
@@ -57,6 +59,17 @@ subscribers or analytics.</p>
   <li><b>At Google / YouTube:</b> the live broadcast, its settings and thumbnail, and the video and sound you
       stream, under your YouTube account, as with any YouTube live stream.</li>
   <li><b>Nowhere else.</b> Your channel name and broadcast details are held in memory only while the app runs.</li>
+</ul>
+
+<h2>How your data is protected</h2>
+<ul>
+  <li><b>On the way:</b> everything sent to Google and YouTube is encrypted (HTTPS for sign-in and settings, RTMPS for the
+      stream).</li>
+  <li><b>On your PC:</b> the sign-in token, stream key and any Google Cloud client are encrypted with Windows DPAPI, so other Windows
+      users of the PC cannot read them.</li>
+  <li><b>Your password:</b> you type it only on Google's own page in your browser. CaptureStream never sees it.</li>
+  <li><b>As little as possible:</b> one permission, used only for your live streams. No copy is kept on any server of ours, because
+      there are none.</li>
 </ul>
 
 <h2>Sharing</h2>
@@ -82,7 +95,8 @@ including the Limited Use requirements.</p>
 <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
 
 <h2>Cookies</h2>
-<p>CaptureStream and this website use no cookies and no tracking. Google's own sign-in page, which opens in
+<p>CaptureStream and this website use no cookies and no tracking. The website is hosted by GitHub, and its pages ask GitHub
+which version is the newest, so GitHub sees your IP address as with any website you visit. Google's own sign-in page, which opens in
 your browser, is run by Google under its own policies.</p>
 
 <h2>Children</h2>

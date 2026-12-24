@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CaptureStream setup guide and best settings</title>
+<meta name="description" content="How to set up CaptureStream with a capture card, the best YouTube streaming settings for your upload speed, and how to go live, record and use scenes.">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<nav aria-label="Pages"><div><a href="index.html">CaptureStream</a><a href="guide.html" aria-current=page>Setup guide</a><a href="guide.html#settings">Best settings</a><a href="help.html">Help</a><a href="privacy.html">Privacy</a></div></nav>
+<main>
+<header><div>
+  <h1>Setup guide</h1>
+  <div class="muted">From the download to your first stream, and the settings that work best</div>
+</div></header>
+
+<div class="card">
+<p><b>On this page:</b> <a href="#install">Install</a> · <a href="#capture">Capture card</a> · <a href="#audio">Sound</a> ·
+<a href="#youtube">Connect YouTube</a> · <a href="#settings">Best settings</a> · <a href="#dual">Landscape + portrait</a> · <a href="#golive">Go live</a> ·
+<a href="#record">Record</a> · <a href="#scenes">Scenes and logo</a> · <a href="#screen">Upscaling and frame generation</a> ·
+<a href="#update">Update</a> · <a href="#keys">Keys</a></p>
+</div>
+
+<h2 id="install">1. Install</h2>
+<a class="btn" data-download href="https://github.com/sivaGameDev/VIdeoCaptureHoster/releases/latest">Download for Windows</a>
+<p class="get" data-release>The newest version, for Windows 10 or 11, 64-bit.</p>
+<ol>
+  <li>Unzip the folder anywhere. Do not start the app from inside the zip.</li>
+  <li>For streaming, recording and display capture, add <a href="https://ffmpeg.org">FFmpeg</a>, a separate free program.
+      Open a terminal and run <code>winget install Gyan.FFmpeg</code>, or put your own <code>ffmpeg.exe</code> beside
+      <code>CaptureStream.exe</code>. Just watching the capture card works without it.</li>
+  <li>Start <code>CaptureStream.exe</code>. If Windows shows a warning, see <a href="help.html#smartscreen">Help</a>.</li>
+</ol>
+
+<h2 id="capture">2. Set up the capture card</h2>
+<figure>
+  <img src="img/capture.jpg" width="1400" height="462" loading="lazy" alt="The Capture page with source, video settings, Render Screen window and processing options">
+  <figcaption>The Capture page. The line under Video format lists what your card really offers.</figcaption>
+</figure>
+<table>
+  <tr><th>Setting</th><th>Best choice</th></tr>
+  <tr><td>Source type</td><td><b>Capture card.</b> Display capture streams a screen of this PC instead: viewers see everything
+      on it, notifications too.</td></tr>
+  <tr><td>Resolution and FPS</td><td>The highest FPS your card offers at 1080p, usually <b>1920x1080 at 60</b>. A higher resolution
+      at 30 FPS looks less smooth in games.</td></tr>
+  <tr><td>Video format</td><td><b>NV12 or YUY2 (raw)</b> for the lowest delay. Use MJPEG only if the raw formats do not reach the FPS
+      you want, or the USB connection cannot carry them.</td></tr>
+  <tr><td>Display</td><td>The monitor you play on.</td></tr>
+  <tr><td>Drawing GPU</td><td><b>Auto:</b> the card your monitor is connected to.</td></tr>
+</table>
+<p>Then press <b>Open Render Screen</b>. Its stats panel shows the frame rate that really arrives. If it is well below what you chose,
+see <a href="help.html#lowfps">Help</a>. Plug the card straight into a fast USB 3 port rather than a hub.</p>
+
+<h2 id="audio">3. Sound</h2>
+<p>On the Audio page, choose the capture card's own input (for example "USB3 Digital Audio") and the speakers or headphones
+you want to hear it on. The volume slider and Mute change only what <b>you</b> hear: viewers and recordings always get
+the full sound.</p>
+
+<h2 id="youtube">4. Connect YouTube</h2>
+<p>Live streaming must be switched on for your channel first, at
+<a href="https://www.youtube.com/features">youtube.com/features</a>. The first time, this takes about a day.</p>
+<div class="grid">
+  <div class="card"><h3>Sign in with Google</h3><p>The app creates each broadcast for you, with the title, visibility, description,
+    category and thumbnail you set. You approve it once in your browser; the app never sees your password.</p></div>
+  <div class="card"><h3>Stream key</h3><p>Copy the key from YouTube Studio (Go live → Stream) and paste it in the app. No sign-in is
+    needed, but title and visibility are then set in YouTube Studio.</p></div>
+</div>
+<p>Never show your stream key to anyone: whoever has it can stream to your channel. The app stores it encrypted.</p>
+
+<h2 id="settings">5. Best settings</h2>
+<figure>
+  <img src="img/streaming.jpg" width="1400" height="614" loading="lazy" alt="The Streaming page with account, stream details, Go Live button and encoder test">
+  <figcaption>The Streaming page. The defaults suit a 1080p60 card and a good connection.</figcaption>
+</figure>
+<div class="card">
+<p><b>Not sure? Use these.</b> Resolution <b>Same as capture</b>, Frame rate <b>Same as capture</b>, Video format <b>Automatic</b>, Video
+bitrate <b>12 Mbps</b>, Bitrate mode <b>Constant (CBR)</b>, Audio <b>160 kbps</b>, Encoding GPU <b>Automatic</b>. Then press
+<b>Test encoder</b>.</p>
+</div>
+
+<h3>Video bitrate by quality and upload speed</h3>
+<p>Measure your <b>upload</b> speed first, not download. Leave room: about 1.5 times the video bitrate.</p>
+<div class="scroll"><table>
+  <tr><th>Stream</th><th>H.265</th><th>H.264</th><th>Upload you need (H.265 / H.264)</th></tr>
+  <tr><td>1080p at 60 fps</td><td>12 Mbps</td><td>16 Mbps</td><td>18 / 24 Mbps</td></tr>
+  <tr><td>1080p at 30 fps</td><td>9 Mbps</td><td>12 Mbps</td><td>14 / 18 Mbps</td></tr>
+  <tr><td>720p at 60 or 30 fps</td><td>6 Mbps</td><td>9 Mbps</td><td>9 / 14 Mbps</td></tr>
+  <tr><td>720p, slow connection</td><td>3 Mbps</td><td>4.5 Mbps</td><td>5 / 7 Mbps</td></tr>
+</table></div>
+<p class="muted">These are the app's own steps closest to
+<a href="https://support.google.com/youtube/answer/2853702">YouTube's recommended bitrates</a>. The last row is lower than
+YouTube recommends but within its limits. The app's Streaming page says whether your stream is H.265 or H.264, after
+Test encoder.</p>
+
+<h3>What each setting does</h3>
+<div class="scroll"><table>
+  <tr><th>Setting</th><th>Best choice, and why</th></tr>
+  <tr><td>Shape</td><td><b>Landscape 16:9</b> for normal streams. <b>Vertical 9:16</b> for viewers on phones: it sends the middle of
+      the picture, so the sides are cut off. Resolution then sets the short side (1080p vertical is 1080x1920).</td></tr>
+  <tr><td>Resolution</td><td><b>Same as capture.</b> Larger adds no detail. Go down to 720p if your upload is slow.</td></tr>
+  <tr><td>Frame rate</td><td><b>Same as capture</b>, or exactly half (30 from 60). Rates like 48 or 24 from 60 look jerky.</td></tr>
+  <tr><td>Video format</td><td><b>Automatic.</b> H.265 usually looks better at the same bitrate. Choose H.264 if you want recordings
+      that every player and editor opens.</td></tr>
+  <tr><td>Bitrate mode</td><td><b>Constant</b> for live. <b>Variable</b> is good for recordings, but its peaks reach 1.5 times the
+      bitrate.</td></tr>
+  <tr><td>Encoding GPU</td><td><b>Automatic:</b> your dedicated graphics card first.</td></tr>
+  <tr><td>Delay (Dashboard…)</td><td><b>Normal.</b> Low and ultra-low delay make loading pauses more likely for viewers.</td></tr>
+  <tr><td>Direct stream</td><td><b>On</b> for the plain game picture. Turn it off to use a logo or scenes.</td></tr>
+</table></div>
+<p><b>Test encoder</b> times your PC with these settings and picks the best encoder that keeps up. Close your game's launcher,
+video editors and other heavy programs first, so the result is fair.</p>
+
+<h2 id="dual">6. Landscape and portrait at once (Dual output)</h2>
+<p>From version 2.3, one Go Live can start two streams: the normal landscape one, and a portrait one (9:16) for viewers on phones.</p>
+<ol>
+  <li>On the Streaming page, tick <b>Also send a portrait stream</b> under Dual output.</li>
+  <li>Check the <b>title ending</b>. The portrait stream gets your title with this after it, for example
+      "My stream | Portrait".</li>
+  <li>Tick <b>Preview both streams</b> to see what each will show. Portrait shows the middle of the game; the sides are cut off.</li>
+  <li>Press <b>Test encoder</b>. It times both streams together.</li>
+</ol>
+<div class="scroll"><table>
+  <tr><th>Setting</th><th>Best choice</th></tr>
+  <tr><td>Portrait resolution</td><td><b>720x1280.</b> The strip cut from a 1080p capture is 608x1080, so this already holds all of its
+      detail.</td></tr>
+  <tr><td>Portrait frame rate</td><td><b>Same as capture</b>, or 30 from 60 if the encoder test does not pass.</td></tr>
+  <tr><td>Portrait bitrate</td><td><b>6 Mbps</b> in H.265, 9 in H.264.</td></tr>
+  <tr><td>Upload speed</td><td>Both streams share it. 12 + 6 Mbps needs about <b>27 Mbps</b> of upload.</td></tr>
+</table></div>
+<p>Both streams have the same visibility and end together, and each has its own page and chat. If the portrait stream fails, the landscape
+one goes on. Recordings are of the landscape stream. Without the Google sign-in you need two different stream keys, each with its own
+stream in YouTube Studio.</p>
+
+<h2 id="golive">7. Go live</h2>
+<ol>
+  <li>Open the Render Screen and check picture and sound.</li>
+  <li>Set the title. For the first try, set visibility to <b>Private</b>: only you can see it.</li>
+  <li>Press <b>Go Live</b> and wait for <b>● LIVE</b>. Watch it with <b>Open stream</b>.</li>
+  <li>Keep an eye on two figures: <b>Repeated</b> (a frame came late) and <b>Skipped</b> (the encoder was behind). Both should
+      stay close to zero.</li>
+  <li>When all is well, change the visibility, or end this stream and start the real one.</li>
+  <li><b>End stream</b> sends everything up to your click, then waits a moment so viewers see the end too.</li>
+</ol>
+<p>Keep the Render Screen open while live: closing it ends the stream. With the Google sign-in, <b>Dashboard…</b> also lets you
+schedule streams, change the thumbnail and open the chat.</p>
+
+<h2 id="record">8. Record</h2>
+<p>Press <kbd>Ctrl</kbd>+<kbd>R</kbd>. Files go to <code>Videos\CaptureStream</code> as MP4, with the settings of the Streaming page.</p>
+<ul>
+  <li><b>While live</b> the file is a copy of the stream, so it costs almost nothing. Start and stop it freely.</li>
+  <li><b>Only recording?</b> For editing, choose H.264, 20 Mbps and Variable.</li>
+  <li>To stream as well, stop the recording, go live, then press Record again.</li>
+</ul>
+
+<h2 id="scenes">9. Scenes and logo</h2>
+<p>Untick <b>Direct stream</b> on the Streaming page first. Then you can switch what viewers see, also while live: game feed, starting
+soon, be right back, stream ending, your own image or a video. You keep seeing the game.</p>
+<ul>
+  <li><b>Edit</b> on a scene changes its title, colours, background, music and countdown (1 to 60 minutes).</li>
+  <li>The <b>logo</b> is a PNG in a corner of the stream. Pick its corner, size and strength before you go live.</li>
+  <li>Use only music and videos you have the rights to.</li>
+</ul>
+
+<h2 id="screen">10. Upscaling and frame generation</h2>
+<p>These change only <b>your own screen</b>. The stream and recordings always get the original picture.</p>
+<ul>
+  <li><b>FSR 1</b> sharpens a 1080p picture on a larger monitor. Start with sharpness 80%. Key <kbd>F</kbd> compares.</li>
+  <li><b>Frame generation</b> fills a high-refresh monitor, for example 60 to 144. It adds about 17 ms of delay at 60 FPS and fast motion can
+      smear, so leave it off for competitive games. It does nothing on a 60 Hz monitor. Key <kbd>G</kbd> switches it.</li>
+</ul>
+
+<h2 id="update">11. Update to a new version</h2>
+<p>The download buttons on this site always give the newest version. Close CaptureStream, unzip the new version, and start that one. Your
+settings are kept. If you put <code>ffmpeg.exe</code> beside the old version, copy it over too.</p>
+
+<h2 id="keys">Keys</h2>
+<table>
+  <tr><td><kbd>Space</kbd></td><td>Open or close the Render Screen (main window)</td></tr>
+  <tr><td><kbd>F11</kbd> or double-click</td><td>Full screen; <kbd>Esc</kbd> to leave</td></tr>
+  <tr><td><kbd>F12</kbd></td><td>Screenshot</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>R</kbd></td><td>Start or stop recording</td></tr>
+  <tr><td><kbd>F2</kbd></td><td>Show or hide the stats panel</td></tr>
+  <tr><td><kbd>F</kbd> / <kbd>G</kbd></td><td>FSR on or off / frame generation on or off</td></tr>
+  <tr><td><kbd>H</kbd> / <kbd>D</kbd></td><td>Stats panel: vertical or horizontal / compact or normal</td></tr>
+</table>
+<p>Something not working? See <a href="help.html">Help</a>.</p>
+
+<footer>
+  <a href="index.html">Home</a> ·
+  <a href="privacy.html">Privacy policy</a> ·
+  <a href="https://github.com/sivaGameDev/VIdeoCaptureHoster/issues">Contact / report a problem</a><br>
+  CaptureStream is not affiliated with or endorsed by YouTube or Google. YouTube is a trademark of Google LLC.
+</footer>
+</main>
+</body>
+</html>

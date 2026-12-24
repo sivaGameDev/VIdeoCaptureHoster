@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CaptureStream help: fixes for common problems</title>
+<meta name="description" content="Fixes for CaptureStream problems: low FPS from a capture card, viewers buffering, FFmpeg not found, the Windows warning, no sound and Google's unverified app screen.">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<nav aria-label="Pages"><div><a href="index.html">CaptureStream</a><a href="guide.html">Setup guide</a><a href="guide.html#settings">Best settings</a><a href="help.html" aria-current=page>Help</a><a href="privacy.html">Privacy</a></div></nav>
+<main>
+<header><div>
+  <h1>Help</h1>
+  <div class="muted">Fixes for the most common problems</div>
+</div></header>
+
+<h2>Starting the app</h2>
+<h3 id="smartscreen">"Windows protected your PC"</h3>
+<p>Windows shows this because the program is not signed. Check that you downloaded it from this project's
+<a href="https://github.com/sivaGameDev/VIdeoCaptureHoster/releases/latest">GitHub page</a>. If you like, compare the zip with its <code>.sha256</code> file there. Then choose
+<b>More info → Run anyway</b>.</p>
+<h3>"FFmpeg was not found"</h3>
+<p>Run <code>winget install Gyan.FFmpeg</code> in a terminal, then start CaptureStream again. Or put <code>ffmpeg.exe</code>
+beside <code>CaptureStream.exe</code>. Display capture needs FFmpeg 6 or newer.</p>
+<h3>The window never appears</h3>
+<p>On some PCs with AMD graphics, the driver keeps a very long list of started programs that can freeze new ones. The
+<a href="https://github.com/sivaGameDev/VIdeoCaptureHoster#troubleshooting-window-never-appears--app-freezes-on-start">README</a>
+shows how to back it up and clear it.</p>
+
+<h2>Picture and sound</h2>
+<h3 id="lowfps">The frame rate is lower than I chose</h3>
+<ol>
+  <li>Check that the console or PC being captured really sends that rate.</li>
+  <li>Plug the card straight into a USB 3 port of the PC, not into a hub.</li>
+  <li>Try the other video formats on the Capture page. If the raw formats are too much for the USB connection, MJPEG needs less.</li>
+  <li>Read the line under Video format: it lists the most your card offers at each resolution.</li>
+</ol>
+<h3>The card is not in the list</h3>
+<p>Close other programs that may be using it, plug it in again and press <b>Rescan devices</b>.</p>
+<h3>There is no sound</h3>
+<p>On the Audio page, choose the capture card's own input, not your microphone, and check Mute and the volume.</p>
+
+<h2>Streaming</h2>
+<h3 id="buffering">Viewers see the video stop and load</h3>
+<ol>
+  <li>Lower the video bitrate. YouTube recommends 12 Mbps for H.265 at 1080p60; your upload should be about 1.5 times the bitrate.</li>
+  <li>Set the delay to <b>Normal</b>.</li>
+  <li>Use a network cable instead of Wi-Fi, and pause other uploads.</li>
+</ol>
+<p>The app warns you while live when the internet upload is not keeping up.</p>
+<h3>"The encoder is not keeping up", or skipped frames rise</h3>
+<p>Press <b>Test encoder</b> again, choose Automatic or H.265, or lower the resolution or frame rate. Close other programs that use the
+graphics card.</p>
+<h3>"The streaming server did not accept the stream"</h3>
+<p>Copy the stream key again from YouTube Studio, and check that live streaming is switched on at
+<a href="https://www.youtube.com/features">youtube.com/features</a>. The first time, this takes about a day.</p>
+<h3 id="unverified">Google says "Google hasn't verified this app"</h3>
+<p>CaptureStream's Google sign-in is new and still waiting for Google's review. Until it is approved, Google may show this screen. You
+can wait, or stream with a <a href="guide.html#youtube">stream key</a>, which needs no sign-in at all.</p>
+<h3>"Today's YouTube API allowance is used up"</h3>
+<p>Google gives the app a daily allowance that all users share. It resets at midnight Pacific time. A stream key works at any time.</p>
+
+<h2>Questions</h2>
+<details><summary>Is it really free?</summary><p>Yes. It is open source under the GPL-3.0 licence, with no adverts, accounts or
+paid version.</p></details>
+<details><summary>Do viewers see the stats panel, FSR or frame generation?</summary><p>No. Those are only on your own screen. The stream is
+the picture from your capture card.</p></details>
+<details><summary>Can I stream to other sites than YouTube?</summary><p>Not at the moment. It is made for YouTube.</p></details>
+<details><summary>Where are my recordings?</summary><p>In <code>Videos\CaptureStream</code>.</p></details>
+<details><summary>How do I remove it?</summary><p>If you signed in with Google, press <b>Sign out</b> first. Then delete the folder. Saved settings are in
+the Windows registry under <code>HKEY_CURRENT_USER\Software\AMD_CCS</code>.</p></details>
+
+<h2>Still stuck?</h2>
+<p><a href="https://github.com/sivaGameDev/VIdeoCaptureHoster/issues">Open an issue on GitHub</a>. Say which version you use, your
+capture card, your graphics card and what you see. Never post your stream key.</p>
+
+<footer>
+  <a href="index.html">Home</a> ·
+  <a href="privacy.html">Privacy policy</a> ·
+  <a href="https://github.com/sivaGameDev/VIdeoCaptureHoster/issues">Contact / report a problem</a><br>
+  CaptureStream is not affiliated with or endorsed by YouTube or Google. YouTube is a trademark of Google LLC.
+</footer>
+</main>
+</body>
+</html>

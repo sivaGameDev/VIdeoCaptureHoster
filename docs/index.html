@@ -7,8 +7,10 @@
 <meta name="description" content="CaptureStream is a free, open-source Windows app that shows a USB capture card at full frame rate and streams it live to YouTube.">
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
 </head>
 <body>
+<nav aria-label="Pages"><div><a href="index.html" aria-current=page>CaptureStream</a><a href="guide.html">Setup guide</a><a href="guide.html#settings">Best settings</a><a href="help.html">Help</a><a href="privacy.html">Privacy</a></div></nav>
 <main>
 <header>
   <img src="icon.png" alt="CaptureStream icon">
@@ -19,22 +21,53 @@
 </header>
 
 <p>CaptureStream shows the picture from a USB capture card (for example a games console plugged into the card)
-on your screen at its full frame rate, measures every frame so you can see that nothing is dropped,
+on your screen at its full frame rate, measures every frame so you can see whether any are dropped,
 and can stream the same picture live to YouTube. It is built for ordinary PCs: it asks the card for its best
 uncompressed format, keeps drawing and streaming apart so one cannot hold the other up, and encodes on your
 graphics card when it can.</p>
 
-<a class="btn" href="https://github.com/sivaGameDev/VIdeoCaptureHoster/releases">Download for Windows</a>
-<a class="btn alt" href="https://github.com/sivaGameDev/VIdeoCaptureHoster">Source code (GPL-3.0)</a>
+<a class="btn" data-download href="https://github.com/sivaGameDev/VIdeoCaptureHoster/releases/latest">Download for Windows</a>
+<a class="btn alt" href="guide.html">Setup guide</a>
+<p class="get" data-release>The newest version, for Windows 10 or 11, 64-bit.</p>
+<p class="get"><a href="https://github.com/sivaGameDev/VIdeoCaptureHoster/releases/latest">What's new, older versions and checksums</a> ·
+<a href="https://github.com/sivaGameDev/VIdeoCaptureHoster">Source code (GPL-3.0)</a></p>
+
+<figure>
+  <img src="img/dashboard.jpg" width="1400" height="600" alt="The CaptureStream dashboard: capture status, stream status, PC load and buttons to go live, record and take a screenshot">
+  <figcaption>The dashboard: capture, stream and PC load at a glance.</figcaption>
+</figure>
 
 <h2>What it does</h2>
-<ul>
-  <li><b>Capture:</b> shows a USB capture card or a display, with its sound, in a window or full screen.</li>
-  <li><b>Measure:</b> counts the frames that really arrive, frame times, 1% low and hitches.</li>
-  <li><b>Record:</b> saves what you stream to a file on your PC.</li>
-  <li><b>Go live on YouTube:</b> with a stream key, or by signing in with Google so the app creates the live
-      broadcast for you.</li>
-</ul>
+<div class="grid">
+  <div class="card"><h3>Shows your capture card</h3><p>Any capture card or webcam Windows can see, or one of your own
+    screens, with sound, in a window or full screen.</p></div>
+  <div class="card"><h3>Measures the real frame rate</h3><p>Counts the frames that arrive, not what the box promises:
+    frame times, 1% low, hitches and dropped frames.</p></div>
+  <div class="card"><h3>Goes live on YouTube</h3><p>With a stream key, or by signing in with Google so the app creates
+    the broadcast with your title, visibility and thumbnail.</p></div>
+  <div class="card"><h3>Picks the encoder for you</h3><p>Times your PC's encoders and keeps the best one that holds the
+    frame rate: H.265 or H.264, on AMD, NVIDIA or Intel graphics, or the processor.</p></div>
+  <div class="card"><h3>Landscape, square or vertical</h3><p>Send the whole 16:9 picture, or its middle as 1:1 or 9:16
+    for viewers on phones.</p></div>
+  <div class="card"><h3>Two streams at once</h3><p>Dual output sends a normal landscape stream and a portrait one together,
+    each with its own title and chat. From version 2.3.</p></div>
+  <div class="card"><h3>Records while you stream</h3><p>The MP4 is a copy of the live stream's own encode, so it adds no
+    second encode.</p></div>
+  <div class="card"><h3>Scenes and logo</h3><p>Starting soon, be right back, stream ending, your own image or video, with
+    music and a countdown.</p></div>
+  <div class="card"><h3>Sharper and smoother on your screen</h3><p>Optional FSR 1 upscaling and frame generation for
+    high-refresh monitors. They never change the stream.</p></div>
+</div>
+
+<h2>Start in four steps</h2>
+<ol>
+  <li><b>Download</b> the zip and unzip it anywhere. Nothing is installed.</li>
+  <li><b>Add FFmpeg</b> for streaming and recording: run <code>winget install Gyan.FFmpeg</code> in a terminal.</li>
+  <li><b>Choose your card</b> on the Capture page and open the Render Screen.</li>
+  <li><b>Go live</b> from the Streaming page. Start with a Private stream to check everything.</li>
+</ol>
+<p>The <a href="guide.html">setup guide</a> explains each step, and the
+<a href="guide.html#settings">best settings</a> for your upload speed.</p>
 
 <h2>Why CaptureStream asks for access to your YouTube account</h2>
 <div class="card">
@@ -55,7 +88,16 @@ CaptureStream has no servers and collects nothing. Details are in the
 <a href="privacy.html">privacy policy</a>.</p>
 </div>
 
+<h2>Good to know before you download</h2>
+<ul>
+  <li>The program is not signed, so Windows may show "Windows protected your PC".
+      <a href="help.html#smartscreen">What to do</a>.</li>
+  <li>It has been tested on one PC so far: Ryzen 5 3400G with a Radeon RX 580, Windows 11. NVIDIA and Intel encoders are
+      supported but untested. <a href="https://github.com/sivaGameDev/VIdeoCaptureHoster/issues">Reports</a> are welcome.</li>
+</ul>
+
 <footer>
+  <a href="index.html">Home</a> ·
   <a href="privacy.html">Privacy policy</a> ·
   <a href="https://github.com/sivaGameDev/VIdeoCaptureHoster/issues">Contact / report a problem</a><br>
   CaptureStream is not affiliated with or endorsed by YouTube or Google. YouTube is a trademark of Google LLC.
