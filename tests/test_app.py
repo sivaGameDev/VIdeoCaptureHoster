@@ -868,6 +868,17 @@ class SignIn(unittest.TestCase):
         self.assertEqual(got.returncode, 0)
 
 
+class KeyFirst(unittest.TestCase):
+    def test_stream_key_is_above_the_sign_in(self):
+        import live_panel
+        with open(live_panel.__file__, encoding="utf-8") as f:
+            classic = f.read()
+        self.assertLess(classic.index("b.addLayout(keys)"), classic.index("b.addLayout(acc)"))
+        with open(os.path.join(ROOT, "ui_pages.py"), encoding="utf-8") as f:
+            new = f.read()
+        self.assertLess(new.index("c.body.addWidget(self.row_key)"), new.index("h.addWidget(L.btn_sign)"))
+
+
 class Project(unittest.TestCase):
     def test_both_designs_open(self):
         report = os.path.join(tempfile.mkdtemp(), "report.txt")

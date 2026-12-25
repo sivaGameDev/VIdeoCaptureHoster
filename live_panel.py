@@ -2,10 +2,10 @@
 """The 'Go live' panel: YouTube account (and Kick, see kick_panel.py), stream settings, bitrate, one button, live figures.
 
 Two ways to connect:
-  * YouTube account (Google sign-in in the browser): the app creates the broadcast itself with the chosen
+  * Stream key pasted from YouTube Studio, the main way: no sign-in and no limit on users. The visibility is then
+    whatever is set in YouTube Studio for that stream.
+  * YouTube account (Google sign-in in the browser), optional: the app creates the broadcast itself with the chosen
     visibility (private / unlisted / public), so a test stream never shows on the channel.
-  * Stream key pasted from YouTube Studio: no sign-in, but the visibility is then whatever is set in
-    YouTube Studio for that stream.
 """
 import atexit
 import contextlib
@@ -272,6 +272,19 @@ class LiveController(QObject):
         to.addWidget(QLabel("Stream to", objectName="muted"))
         to.addWidget(self.kick.cmb_dest, 1)
         b.addLayout(to)
+        keys = QHBoxLayout()                 # the stream key comes first; signing in is the optional extra below it
+        self.lbl_key = QLabel("Stream key", objectName="muted")
+        self.edt_key = QLineEdit(secret_store.load(self.s, "live_key"))
+        self.edt_key.setEchoMode(QLineEdit.Password)
+        self.edt_key.setPlaceholderText("Paste your stream key from YouTube Studio")
+        self.edt_key.editingFinished.connect(lambda: secret_store.save(self.s, "live_key", self.edt_key.text().strip()))
+        self.btn_key = QPushButton("Get key", objectName="pill")
+        self.btn_key.setToolTip("Opens YouTube Studio in your browser. Copy the stream key there and paste it here.")
+        self.btn_key.clicked.connect(lambda: webbrowser.open(STUDIO_URL))
+        keys.addWidget(self.lbl_key)
+        keys.addWidget(self.edt_key, 1)
+        keys.addWidget(self.btn_key)
+        b.addLayout(keys)
         acc = QHBoxLayout()
         self.lbl_account = QLabel("", objectName="muted")
         self.lbl_account.setWordWrap(True)
@@ -432,11 +445,6 @@ class LiveController(QObject):
         self.chk_mute = QCheckBox("Mute game sound during a scene")
         self.chk_mute.setChecked(str(self.s.value("live_scene_mute", "true")).lower() != "false")
         self.chk_mute.toggled.connect(lambda on: (self.s.setValue("live_scene_mute", on), self._apply_scene()))
-        self.edt_key = QLineEdit(secret_store.load(self.s, "live_key"))
-        self.edt_key.setEchoMode(QLineEdit.Password)
-        self.edt_key.setPlaceholderText("Stream key from YouTube Studio")
-        self.edt_key.editingFinished.connect(lambda: secret_store.save(self.s, "live_key", self.edt_key.text().strip()))
-        self.lbl_key = QLabel("Key", objectName="muted")
         self.lbl_next = QLabel("", objectName="small")          # what Go Live will create: its title and who sees it
         self.lbl_next.setWordWrap(True)
         for r, (name, w) in enumerate((("Shape", self.cmb_shape), ("Resolution", self.cmb_out), ("Frame rate", self.cmb_ofps),
@@ -485,8 +493,6 @@ class LiveController(QObject):
         self._extras.append(self.chk_preview)
         g.addWidget(self.chk_preview, 25, 1)
         g.addWidget(self.logo_preview, 26, 0, 1, 2)
-        g.addWidget(self.lbl_key, 27, 0)
-        g.addWidget(self.edt_key, 27, 1)
         self.chk_dprev = QCheckBox("Preview both streams")
         self.chk_dprev.setToolTip("Shows a still of each stream side by side, refreshed once a second. Off while live or "
                                   "recording, to save power.")
@@ -653,9 +659,9 @@ class LiveController(QObject):
         self.btn_sign.setEnabled(not live)
         self.lbl_account.setText(f"YouTube: {self._channel or 'signed in'}" if signed else
                                  ("Waiting for the sign-in in your browser…" if self._signing else
-                                  "YouTube account: not connected"))
-        self.lbl_key.setVisible(not signed and use_yt)
-        self.edt_key.setVisible(not signed and use_yt)
+                                  "Optional: sign in to set the title and more here"))
+        for w in (self.lbl_key, self.edt_key, self.btn_key):
+            w.setVisible(not signed and use_yt)
         self.edt_key.setEnabled(not live)
         self.btn_dash.setVisible(signed)
         self.btn_studio.setVisible(signed)
@@ -697,8 +703,9 @@ class LiveController(QObject):
         if self.editor is not None:
             self.editor.on_air()
         self.btn_test.setEnabled(not live)
-        self.lbl_hint.setText("With a stream key, title, visibility and all other details are set in YouTube Studio. Sign in "
-                              "to set them in this app.")
+        self.lbl_hint.setText("The stream key is all you need. Title and visibility are then set in YouTube Studio."
+                              + (" Google may show a warning when you sign in, because it has not reviewed this app yet."
+                                 if self.yt.ready else ""))
         self.lbl_hint.setVisible(not signed and use_yt)
         self.btn_watch.setVisible(self.broadcast is not None)
         self.btn_watch2.setVisible(self.broadcast2 is not None)
@@ -1301,7 +1308,7 @@ class LiveController(QObject):
             self._note(self.kick.missing())
             return
         if use_yt and not signed and not key:
-            self._note("Sign in to YouTube, or paste your stream key first.")
+            self._note("Paste your stream key first. Get key opens the page that shows it.")
             return
         dual, key2 = self.dual, self.edt_pkey.text().strip()
         if dual and not signed and (not key2 or key2 == key):

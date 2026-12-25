@@ -1,5 +1,10 @@
 # Changes
 
+## 2.3.1
+
+- The stream key is now the main way to connect: it comes first in both designs, and **Get key** opens the YouTube Studio
+  page that shows it. Signing in with Google stays, as an optional extra below it.
+
 ## 2.3.0
 
 - Dual output: Go Live can start two streams at once, the normal landscape one and a portrait one (9:16, the middle of

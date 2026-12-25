@@ -189,14 +189,15 @@ beside the app.
 
 Two ways to connect:
 
-1. **Stream key:** paste the key from YouTube Studio (Go live → Stream). Title and visibility are then
+1. **Stream key (recommended):** paste the key from YouTube Studio (Go live → Stream). Title and visibility are then
    whatever is set in YouTube Studio.
-2. **YouTube account:** sign in once and the app creates each broadcast itself with your **title** and
+2. **YouTube account (optional):** sign in once and the app creates each broadcast itself with your **title** and
    **visibility: Private** (only you; the default), **Unlisted** (anyone with the link) or **Public**.
    A private or unlisted stream does not appear on the channel. Visibility can be changed while live, and
    going public always asks first. The broadcast starts when the stream arrives and ends when it stops.
 
-**Sign in with Google** works straight away in the release build: your browser opens Google's page, you
+**Sign in with Google** is built into the release build. Google has not approved the app yet, so it may show a
+warning, and only 100 people in total can sign in; a stream key has no such limit. When you sign in, your browser opens Google's page, you
 approve, and the app never sees your password. CaptureStream asks only for permission to manage your live
 broadcasts; see the [privacy policy](https://sivagamedev.github.io/VIdeoCaptureHoster/privacy.html).
 
